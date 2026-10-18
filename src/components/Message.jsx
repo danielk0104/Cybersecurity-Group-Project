@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+// [Daniel] Sets a random message to display when the page is loaded
 function Message() {
     const messages = [
         "Learn to stay safe online",
