@@ -21,39 +21,41 @@ function Home() {
     }, [])
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-screen">
-            <header>
-                <h1 className="text-4xl font-bold">CyberQuest</h1>
-            </header>
-            <main className="flex flex-col items-center justify-center">
-                <section>
-                    <Message />
-                </section>
+        <div className="animate-slide">
+            <div className="flex flex-col items-center justify-center min-h-screen">
+                <header>
+                    <h1 className="text-4xl font-bold">CyberQuest</h1>
+                </header>
+                <main className="flex flex-col items-center justify-center">
+                    <section>
+                        <Message />
+                    </section>
 
-                {/* Comment (Nadine): This will display cybersecurity lessons from the backend */}
-                <section className="mt-8 w-full max-w-lg px-4">
-                    <h2 className="text-2xl font-bold mb-4">
-                        Cybersecurity Lessons
-                    </h2>
+                    {/* Comment (Nadine): This will display cybersecurity lessons from the backend */}
+                    <section className="mt-8 w-full max-w-lg px-4">
+                        <h2 className="text-2xl font-bold mb-4">
+                            Cybersecurity Lessons
+                        </h2>
 
-                    {error && <p className="text-red-600">{error}</p>}
+                        {error && <p className="text-red-600">{error}</p>}
 
-                    {lessons.map((lesson) => (
-                    <div
-                        key={lesson.id}
-                        className="bg-indigo-50 rounded-xl p-4 mb-4"
-                    >
-                        <h3 className="text-xl font-semibold">
-                            {lesson.title}
-                        </h3>
-                        <p className="text-sm text-indigo-600">
-                            {lesson.difficulty}
-                        </p>
-                        <p className="mt-2">{lesson.description}</p>
-                    </div>
-                    ))}
-                </section>
-            </main>
+                        {lessons.map((lesson) => (
+                        <div
+                            key={lesson.id}
+                            className="bg-indigo-50 rounded-xl p-4 mb-4"
+                        >
+                            <h3 className="text-xl font-semibold">
+                                {lesson.title}
+                            </h3>
+                            <p className="text-sm text-indigo-600">
+                                {lesson.difficulty}
+                            </p>
+                            <p className="mt-2">{lesson.description}</p>
+                        </div>
+                        ))}
+                    </section>
+                </main>
+            </div>
         </div>
     )
 }

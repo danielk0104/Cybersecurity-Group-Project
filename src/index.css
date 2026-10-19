@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+@theme {
+    /* Sliding animation for page transitions */
+    --animate-slide: slide 250ms ease-out;
+
+    @keyframes slide {
+        from {
+            opacity: 0;
+            transform: translateX(1rem);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+}
