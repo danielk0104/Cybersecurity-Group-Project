@@ -1,5 +1,6 @@
 import Message from "../components/Message"
 import { Link } from "react-router-dom"
+import logo from "../assets/CyberQuest Logo Transparent.png" //Logo for the app - Nadine
 
 // [Daniel] Content for the login page
 function Login() {
@@ -7,7 +8,12 @@ function Login() {
         <div className="animate-slide">
             <div className="flex flex-col items-center justify-center min-h-screen">
                 <header>
-                    <h1 className="text-4xl font-bold">CyberQuest</h1>
+                    {/* Replaced with proper logo - Nadine */}
+                    <img
+        src={logo}
+        alt="CyberQuest Logo"
+        className="w-64 h-64 object-contain"
+        />
                 </header>
                 <main className="flex flex-col items-center justify-center">
                     <section>
