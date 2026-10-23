@@ -1,16 +1,13 @@
-
 import Login from "./login/Login"
-import Home from "./home/Home"
-import CreateAccount from "./pages/CreateAccount"
+import Experience from "./experience/Experience"
 import { Route, Routes } from "react-router-dom"
 
 function App() {
   return (
-    <div className="bg-white min-h-screen shadow-md">
+    <div className="min-h-screen shadow-md">
       <Routes>
         <Route path="/" element={<Login />} />
-        <Route path="/home" element={<Home />} />
-        <Route path="/experience" element={<CreateAccount />} />
+        <Route path="/experience" element={<Experience />} />
       </Routes>
     </div>
   )

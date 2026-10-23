@@ -1,5 +1,4 @@
 
-import Message from "../components/Message"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 // Comment from Nadine: useState lets React store the lessons it receives, useEffect lets React request the lessons when the page loads

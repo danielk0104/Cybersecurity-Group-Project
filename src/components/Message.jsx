@@ -11,7 +11,7 @@ function Message() {
         "Credible"
     ]
 
-    const [display] = useState(() => messages[Math.floor(Math.random() * messages.length)])
+    const display = useState(() => messages[Math.floor(Math.random() * messages.length)])
 
     return (
         <p><i>{display}</i></p>

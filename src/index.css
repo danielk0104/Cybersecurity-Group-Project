@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-    /* Sliding animation for page transitions */
+    /* [Daniel] Sliding animation for page transitions */
     --animate-slide: slide 250ms ease-out;
 
     @keyframes slide {
