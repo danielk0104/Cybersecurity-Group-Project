@@ -1,4 +1,5 @@
 import Header from "../components/Header"
+import { Link } from "react-router-dom"
 
 // [Daniel] Options for experience level; icons from https://heroicons.com/
 const levels = [
@@ -21,17 +22,20 @@ function Experience() {
 
                         {/* [Daniel] levels array is used to generate buttons for experience level */}
                         {levels.map((level) => (
-                            <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center">
-                                <div>
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
-                                        {level[2]}
-                                    </svg>
-                                </div>
-                                <div className="mx-5">
-                                    <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
-                                    <p className="text-xl">{level[1]}</p>
-                                </div>
-                            </section>
+                            <Link to="/">
+                                <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center">
+                                    
+                                    <div>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
+                                            {level[2]}
+                                        </svg>
+                                    </div>
+                                    <div className="mx-5">
+                                        <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
+                                        <p className="text-xl">{level[1]}</p>
+                                    </div>
+                                </section>
+                            </Link>
                         ))}
 
                     </main>
