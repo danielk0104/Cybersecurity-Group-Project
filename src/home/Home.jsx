@@ -1,4 +1,5 @@
 import Header from "../components/Header"
+import Menu from "../components/Menu"
 
 // [Daniel] Stats for display on home page; icons from https://heroicons.com/
 // Static items for now. Will probably be changed later
@@ -15,6 +16,7 @@ function Home() {
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
                     <Header title="Home" />
+                    
                     <main className="flex flex-col p-5">
                         {/* [Daniel] Level display */}
                         {/* [Daniel] All values are static for now, they can be changed to dynamic later */}
@@ -48,6 +50,8 @@ function Home() {
                             
                         </section>
                     </main>
+
+                    <Menu />
                 </div>
             </div>
         </div>
