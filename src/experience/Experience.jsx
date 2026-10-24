@@ -14,17 +14,17 @@ function Experience() {
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
                     <Header title="Experience Level" />
+
                     <main className="flex flex-col p-5">
                         <section className="bg-white rounded-2xl p-5">
                             <h3 className="text-xl font-bold">Your Experience Level</h3>
                             <p className="text-xl">Choose the level that feels right for you. You can change this later.</p>
                         </section>
 
-                        {/* [Daniel] levels array is used to generate buttons for experience level */}
+                        {/* [Daniel] Levels array is used to generate buttons for experience level */}
                         {levels.map((level) => (
-                            <Link to="/">
+                            <Link to="/home">
                                 <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center">
-                                    
                                     <div>
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
                                             {level[2]}

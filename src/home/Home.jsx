@@ -1,83 +1,30 @@
+import Header from "../components/Header"
 
-import { useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
-// Comment from Nadine: useState lets React store the lessons it receives, useEffect lets React request the lessons when the page loads
-
-// Comment from Nadine: lessons will hold the lessons received from the backend, error will hold a message if something goes wrong
 function Home() {
-    const [lessons, setLessons] = useState([])
-    const [error, setError] = useState("")
-    const [experience, setExperience] = useState("")
-    const navigate = useNavigate()
-
-    // Comment from Nadine: Fetch cybersecurity lessons from our backend API. If failed, it saves an error message
-    useEffect(() => {
-        fetch("http://localhost:5000/api/lessons")
-        .then((response) => {
-            if (!response.ok) {
-            throw new Error("Failed to load lessons")
-            }
-            return response.json()
-        })
-        .then((data) => setLessons(data))
-        .catch(() => setError("Could not load lessons. Please try again."))
-    }, [])
-
-    // Keep the lessons and error available for the next stage of the app.
-    // The current screen asks the user to select their experience level.
     return (
-        <div className="animate-slide">
-            <div className="flex flex-col items-center justify-center min-h-screen px-4">
-                <header>
-                    <h1 className="text-4xl font-bold">CyberQuest</h1>
-                </header>
-
-                <main className="flex flex-col items-center justify-center w-full max-w-md">
-                    <section className="mt-6">
-                        <h2 className="text-2xl font-bold text-center">
-                            Your experience level
-                        </h2>
-                        <p className="text-gray-600 text-center mt-2 mb-6">
-                            Choose the level that best describes your cybersecurity knowledge.
-                        </p>
-                    </section>
-
-                    <section className="w-full space-y-4">
-                        {["Beginner", "Intermediate", "Advanced"].map((level) => (
-                            <button
-                                key={level}
-                                type="button"
-                                onClick={() => setExperience(level)}
-                                className={`w-full py-4 rounded-xl border-2 font-semibold ${
-                                    experience === level
-                                        ? "bg-indigo-600 text-white border-indigo-600"
-                                        : "bg-white text-gray-800 border-gray-300 hover:border-indigo-500"
-                                }`}
-                            >
-                                {level}
-                            </button>
-                        ))}
-                    </section>
-
-                    <section className="w-full mt-6">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                if (!experience) {
-                                    alert("Please select your experience level.")
-                                    return
-                                }
-
-                                navigate("/experience", {
-                                    state: { experience }
-                                })
-                            }}
-                            className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700"
-                        >
-                            Continue
-                        </button>
-                    </section>
-                </main>
+        <div className="bg-gray-100">
+            <div className="animate-slide">
+                <div className="flex flex-col min-h-screen">
+                    <Header title="Home" />
+                    <main className="flex flex-col p-5">
+                        {/* [Daniel] All values are static for now, they can be changed to dynamic later */}
+                        <section className="bg-white rounded-2xl p-5 flex flex-row items-center">
+                            <div>
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-24">
+                                    <path fillRule="evenodd" d="M12.516 2.17a.75.75 0 0 0-1.032 0 11.209 11.209 0 0 1-7.877 3.08.75.75 0 0 0-.722.515A12.74 12.74 0 0 0 2.25 9.75c0 5.942 4.064 10.933 9.563 12.348a.749.749 0 0 0 .374 0c5.499-1.415 9.563-6.406 9.563-12.348 0-1.39-.223-2.73-.635-3.985a.75.75 0 0 0-.722-.516l-.143.001c-2.996 0-5.717-1.17-7.734-3.08Zm3.094 8.016a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clipRule="evenodd" />
+                                </svg>
+                            </div>
+                            <div className="mx-5">
+                                <h3 className="text-indigo-500 text-2xl font-bold">Level 2</h3>
+                                <div className="bg-gray-500 rounded-full w-75 h-3 my-3">
+                                    <div className="bg-indigo-500 rounded-full w-25 h-3">
+                                    </div>
+                                </div>
+                                <p className="text-gray-500 text-right">500/1000 XP</p>
+                            </div>
+                        </section>
+                    </main>
+                </div>
             </div>
         </div>
     )

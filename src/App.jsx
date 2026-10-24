@@ -1,5 +1,6 @@
 import Login from "./login/Login"
 import Experience from "./experience/Experience"
+import Home from "./home/Home"
 import { Route, Routes } from "react-router-dom"
 
 function App() {
@@ -8,6 +9,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/experience" element={<Experience />} />
+        <Route path="/home" element={<Home />} />
       </Routes>
     </div>
   )
