@@ -2,6 +2,7 @@ import Login from "./login/Login"
 import Experience from "./experience/Experience"
 import Home from "./home/Home"
 import { Route, Routes } from "react-router-dom"
+import Challenges from "./pages/Challenges";
 
 function App() {
   return (
@@ -10,6 +11,7 @@ function App() {
         <Route path="/" element={<Login />} />
         <Route path="/experience" element={<Experience />} />
         <Route path="/home" element={<Home />} />
+        <Route path="/challenges" element={<Challenges />} />
       </Routes>
     </div>
   )
