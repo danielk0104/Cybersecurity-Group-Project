@@ -1,5 +1,6 @@
 import Header from "../components/Header"
 import Menu from "../components/Menu"
+import { Link } from "react-router-dom";
 
 // [Daniel] Stats for display on home page; icons from https://heroicons.com/
 // Static items for now. Will probably be changed later
@@ -62,6 +63,25 @@ function Home() {
                             
                         </section>
                         
+                        
+{/* Cybersecurity challenge feature - Nadine*/}
+<section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
+    <h3 className="text-indigo-500 text-2xl font-bold">
+        Ready for a Challenge?
+    </h3>
+    <p className="my-3 text-gray-600">
+        Test your knowledge with realistic cybersecurity scenarios,
+        multiple-choice questions and instant feedback.
+    </p>
+    <Link
+        to="/challenges"
+        className="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
+    >
+        Play Cybersecurity Challenges →
+    </Link>
+</section>
+
+
                         {/* [Daniel] Continue learning part... presumably displaying the last lesson the user was learning */}
                         <section className="flex flex-col mb-20">
                             <h3 className="text-indigo-500 text-3xl font-bold mb-5">Continue Learning...</h3>

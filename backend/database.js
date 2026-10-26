@@ -22,6 +22,101 @@ db.exec(`
     )
 `);
 
+// Table to store fictional cybersecurity challenges - Nadine
+db.exec(`
+    CREATE TABLE IF NOT EXISTS challenges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        scenario TEXT NOT NULL,
+        question TEXT NOT NULL,
+        options TEXT NOT NULL,
+        correctAnswer INTEGER NOT NULL,
+        explanation TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        createdAt TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+`);
+
+// Add sample challenges only when the table is empty
+const challengeCount = db
+    .prepare("SELECT COUNT(*) AS count FROM challenges")
+    .get().count;
+
+if (challengeCount === 0) {
+    const insertChallenge = db.prepare(`
+        INSERT INTO challenges
+        (title, scenario, question, options, correctAnswer,
+         explanation, difficulty, topic)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    const sampleChallenges = [
+        {
+            title: "The Suspicious Email",
+            scenario: "An employee receives an email claiming their account will be closed unless they click a link immediately.",
+            question: "What should the employee do first?",
+            options: [
+                "Click the link immediately",
+                "Reply with their password",
+                "Verify the email through an official channel",
+                "Forward it to all colleagues"
+            ],
+            correctAnswer: 2,
+            explanation: "Urgent messages demanding action may be phishing. Verify the sender through an official channel.",
+            difficulty: "Beginner",
+            topic: "Phishing"
+        },
+        {
+            title: "The Reused Password",
+            scenario: "A team member uses the same password for their gaming account and work account.",
+            question: "What is the biggest risk?",
+            options: [
+                "Their computer becomes slower",
+                "A breach of one account could expose the other",
+                "Their screen resolution changes",
+                "Their internet connection stops"
+            ],
+            correctAnswer: 1,
+            explanation: "Password reuse allows attackers to try stolen credentials on other services.",
+            difficulty: "Beginner",
+            topic: "Password Security"
+        },
+        {
+            title: "The Unknown USB",
+            scenario: "Someone finds an unlabelled USB drive in the office car park.",
+            question: "What is the safest response?",
+            options: [
+                "Plug it into a work computer",
+                "Open every file on it",
+                "Give it to the appropriate IT or security team",
+                "Take it home and test it"
+            ],
+            correctAnswer: 2,
+            explanation: "Unknown USB devices may contain malicious software. Report the device to the security team.",
+            difficulty: "Beginner",
+            topic: "Malware"
+        }
+    ];
+
+    const seedChallenges = db.transaction((challenges) => {
+        for (const challenge of challenges) {
+            insertChallenge.run(
+                challenge.title,
+                challenge.scenario,
+                challenge.question,
+                JSON.stringify(challenge.options),
+                challenge.correctAnswer,
+                challenge.explanation,
+                challenge.difficulty,
+                challenge.topic
+            );
+        }
+    });
+
+    seedChallenges(sampleChallenges);
+}
+
 console.log("CyberQuest database is ready!");
 
 module.exports = db;
