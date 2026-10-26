@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 // [Daniel] The main menu for the app
 function Menu() {
     return (
-        <nav className="bg-white fixed bottom-0 w-lg">
+        <nav className="bg-white fixed bottom-0 w-lg border-t border-gray-200">
             <ul className="flex felx-row justify-evenly">
                 <Link to="/home">
                     <li className="flex flex-col items-center py-2 px-8">

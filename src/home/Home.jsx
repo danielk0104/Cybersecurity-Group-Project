@@ -18,9 +18,21 @@ function Home() {
                     <Header title="Home" />
                     
                     <main className="flex flex-col p-5">
+                        <section className="flex flex-row px-5 pb-5">
+                            <div className="w-lg">
+                                <h3 className="text-indigo-500 text-4xl font-bold">Hi User!</h3>
+                                <p className="text-gray-500">Your journey continues...</p>
+                            </div>
+                            <div>
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-16">
+                                    <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clipRule="evenodd" />
+                                </svg>
+                            </div>
+                        </section>
+
                         {/* [Daniel] Level display */}
                         {/* [Daniel] All values are static for now, they can be changed to dynamic later */}
-                        <section className="bg-white rounded-2xl p-5 flex flex-row items-center">
+                        <section className="bg-white rounded-2xl p-5 flex flex-row items-center border border-gray-200">
                             <div>
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-24">
                                     <path fillRule="evenodd" d="M12.516 2.17a.75.75 0 0 0-1.032 0 11.209 11.209 0 0 1-7.877 3.08.75.75 0 0 0-.722.515A12.74 12.74 0 0 0 2.25 9.75c0 5.942 4.064 10.933 9.563 12.348a.749.749 0 0 0 .374 0c5.499-1.415 9.563-6.406 9.563-12.348 0-1.39-.223-2.73-.635-3.985a.75.75 0 0 0-.722-.516l-.143.001c-2.996 0-5.717-1.17-7.734-3.08Zm3.094 8.016a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clipRule="evenodd" />
@@ -28,7 +40,7 @@ function Home() {
                             </div>
                             <div className="mx-5">
                                 <h3 className="text-indigo-500 text-2xl font-bold">Level 2</h3>
-                                <div className="bg-gray-500 rounded-full w-75 h-3 my-3">
+                                <div className="bg-gray-300 rounded-full w-75 h-3 my-3">
                                     <div className="bg-indigo-500 rounded-full w-25 h-3">
                                     </div>
                                 </div>
@@ -39,15 +51,24 @@ function Home() {
                         {/* [Daniel] Stats display; uses stats array */}
                         <section className="grid grid-cols-2 gap-5 my-5">
                             {stats.map((stat) => (
-                                <section className="bg-white rounded-2xl p-5 flex flex-col">
+                                <section className="bg-white rounded-2xl p-5 flex flex-col border border-gray-200">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
                                         {stat[2]}
                                     </svg>
-                                    <h3 className="text-indigo-500 text-2xl font-bold">{stat[0]}</h3>
+                                    <h3 className="text-indigo-500 text-3xl font-bold">{stat[0]}</h3>
                                     <p className="text-gray-500">{stat[1]}</p>
                                 </section>
                             ))}
                             
+                        </section>
+                        
+                        {/* [Daniel] Continue learning part... presumably displaying the last lesson the user was learning */}
+                        <section className="flex flex-col mb-20">
+                            <h3 className="text-indigo-500 text-3xl font-bold mb-5">Continue Learning...</h3>
+                            <div className="bg-white rounded-2xl p-5 flex flex-col border border-gray-200">
+                                <h4 className="text-indigo-500 text-2xl font-bold">Phishing Basics</h4>
+                                <p className="text-gray-500">Learn to spot suspicious emaails and messages.</p>
+                            </div>
                         </section>
                     </main>
 
