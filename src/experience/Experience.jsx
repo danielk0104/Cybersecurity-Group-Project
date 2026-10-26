@@ -1,5 +1,6 @@
 import Header from "../components/Header"
 import { Link } from "react-router-dom"
+import { useState } from "react"
 
 // [Daniel] Options for experience level; icons from https://heroicons.com/
 const levels = [
@@ -9,6 +10,56 @@ const levels = [
 ]
 
 function Experience() {
+    const [exp, setExp] = useState("")
+
+    // [Daniel] This function checks if an experience level has been chosen
+    // If so, the continue button will appear
+    function Continue(exp) {
+        if (exp === "") {
+            return null
+        }
+
+        return (
+            <section className="flex flex-col items-center justify-center mt-50">
+                <Link className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" to="/home">Continue</Link>
+            </section>
+        )
+    }
+
+    // [Daniel] This function uses the exp variable to set the styling for a selected/unselected button
+    function LevelButton(level) {
+        if (exp === level[0]) { // [Daniel] Check if the selected exp level is equal to a given level (see the thingy loop below)
+            return (
+                <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center border-2 border-indigo-500">
+                    <div>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
+                            {level[2]}
+                        </svg>
+                    </div>
+                    <div className="mx-5">
+                        <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
+                        <p className="text-xl">{level[1]}</p>
+                    </div>
+                </section>
+            )
+        } else { // [Daniel] ... if it's not, return the button HTML without the selected border
+            return (
+                <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center border border-gray-200">
+                    <div>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
+                            {level[2]}
+                        </svg>
+                    </div>
+                    <div className="mx-5">
+                        <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
+                        <p className="text-xl">{level[1]}</p>
+                    </div>
+                </section>
+            )
+        }
+    }
+
+    // [Daniel] This is the main stuff that will be returned
     return (
         <div className="bg-gray-100">
             <div className="animate-slide">
@@ -23,20 +74,13 @@ function Experience() {
 
                         {/* [Daniel] Levels array is used to generate buttons for experience level */}
                         {levels.map((level) => (
-                            <Link to="/home">
-                                <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center border border-gray-200">
-                                    <div>
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
-                                            {level[2]}
-                                        </svg>
-                                    </div>
-                                    <div className="mx-5">
-                                        <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
-                                        <p className="text-xl">{level[1]}</p>
-                                    </div>
-                                </section>
+                            <Link onClick={() => setExp(level[0])}>
+                                {LevelButton(level)}
                             </Link>
                         ))}
+
+                        {/* [Daniel] The continue button is only shown when a level is selected */}
+                        {Continue(exp)}
 
                     </main>
                 </div>
