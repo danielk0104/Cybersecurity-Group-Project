@@ -27,36 +27,38 @@ function Experience() {
     }
 
     // [Daniel] This function uses the exp variable to set the styling for a selected/unselected button
-    function LevelButton(level) {
+    function LevelButton(level, content) {
         if (exp === level[0]) { // [Daniel] Check if the selected exp level is equal to a given level (see the thingy loop below)
             return (
-                <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center border-2 border-indigo-500">
-                    <div>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
-                            {level[2]}
-                        </svg>
-                    </div>
-                    <div className="mx-5">
-                        <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
-                        <p className="text-xl">{level[1]}</p>
-                    </div>
+                <section className="bg-white rounded-2xl p-5 mt-5 border-2 border-indigo-500">
+                    {content}
                 </section>
             )
         } else { // [Daniel] ... if it's not, return the button HTML without the selected border
             return (
-                <section className="bg-white rounded-2xl p-5 mt-5 flex flex-row items-center border border-gray-200">
-                    <div>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
-                            {level[2]}
-                        </svg>
-                    </div>
-                    <div className="mx-5">
-                        <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
-                        <p className="text-xl">{level[1]}</p>
-                    </div>
+                <section className="bg-white rounded-2xl p-5 mt-5 border border-gray-200">
+                    {content}
                 </section>
             )
         }
+    }
+
+
+    // [Daniel] This is the function for the experience button; just an efficiency really so the code isn't repeated
+    function ExperienceButton(level) {
+        return (
+            <div className="flex flex-row items-center">
+                <div>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
+                        {level[2]}
+                    </svg>
+                </div>
+                <div className="mx-5">
+                    <h3 className="text-indigo-500 text-xl font-bold">{level[0]}</h3>
+                    <p className="text-xl">{level[1]}</p>
+                </div>
+            </div>
+        )
     }
 
     // [Daniel] This is the main stuff that will be returned
@@ -75,7 +77,7 @@ function Experience() {
                         {/* [Daniel] Levels array is used to generate buttons for experience level */}
                         {levels.map((level) => (
                             <Link onClick={() => setExp(level[0])}>
-                                {LevelButton(level)}
+                                {LevelButton(level, ExperienceButton(level))}
                             </Link>
                         ))}
 

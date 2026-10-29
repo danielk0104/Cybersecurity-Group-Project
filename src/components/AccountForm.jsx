@@ -1,0 +1,35 @@
+import { useState } from "react"
+
+function AccountForm() {
+    const [email, setEmail] = useState("")
+    const [pass, setPass] = useState("")
+
+    return (
+        <div>
+            <div className="flex flex-col p-5">
+                <h3>Email Address</h3>
+                <input
+                    type="text"
+                    value={email}
+                    maxLength="100"
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter email address"
+                    className="bg-white rounded-lg p-3 mt-3 border-2 border-gray-500"
+                />
+            </div>
+
+            <div className="flex flex-col p-5">
+                <h3>Password</h3>
+                <input
+                    type="text"
+                    value={pass}
+                    maxLength="100"
+                    onChange={(e) => setPass(e.target.value)}
+                    placeholder="Enter email address"
+                    className="bg-white rounded-lg p-3 mt-3 border-2 border-gray-500"
+                />
+            </div>
+        </div>
+    )
+}
+export default AccountForm
