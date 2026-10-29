@@ -1,5 +1,6 @@
 import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
+import BackButton from "../components/BackButton"
 import { Link } from "react-router-dom"
 
 function Login() {
@@ -10,6 +11,10 @@ function Login() {
                     <Header title="Login" />
 
                     <main className="flex flex-col p-5">
+                        <section className="flex flex-col">
+                            <BackButton link="/" />
+                        </section>
+
                         <section className="flex flex-col">
                             <AccountForm />
                         </section>

@@ -7,7 +7,7 @@ function AccountForm() {
     return (
         <div>
             <div className="flex flex-col p-5">
-                <h3>Email Address</h3>
+                <h3 className="text-xl">Email Address</h3>
                 <input
                     type="text"
                     value={email}
@@ -19,7 +19,7 @@ function AccountForm() {
             </div>
 
             <div className="flex flex-col p-5">
-                <h3>Password</h3>
+                <h3 className="text-xl">Password</h3>
                 <input
                     type="text"
                     value={pass}

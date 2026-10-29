@@ -1,5 +1,6 @@
 import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
+import BackButton from "../components/BackButton"
 import { Link } from "react-router-dom"
 
 function CreateAccount() {
@@ -7,9 +8,13 @@ function CreateAccount() {
         <div className="bg-gray-100">
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
-                    <Header title="Login" />
+                    <Header title="Create Account" />
 
                     <main className="flex flex-col p-5">
+                        <section className="flex flex-col">
+                            <BackButton link="/" />
+                        </section>
+                        
                         <section className="flex flex-col">
                             <AccountForm />
                         </section>

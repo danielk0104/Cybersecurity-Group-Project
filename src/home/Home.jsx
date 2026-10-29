@@ -1,6 +1,6 @@
 import Header from "../components/Header"
 import Menu from "../components/Menu"
-import { Link } from "react-router-dom";
+import { Link } from "react-router-dom"
 
 // [Daniel] Stats for display on home page; icons from https://heroicons.com/
 // Static items for now. Will probably be changed later
