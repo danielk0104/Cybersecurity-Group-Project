@@ -16,7 +16,7 @@ function Home() {
         <div className="bg-gray-100">
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
-                    <Header title="Home" />
+                    <Header title="Home" subtitle="User" />
                     
                     <main className="flex flex-col p-5">
                         <section className="flex flex-row px-5 pb-5">
@@ -62,25 +62,23 @@ function Home() {
                             ))}
                             
                         </section>
-                        
-                        
-{/* Cybersecurity challenge feature - Nadine*/}
-<section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
-    <h3 className="text-indigo-500 text-2xl font-bold">
-        Ready for a Challenge?
-    </h3>
-    <p className="my-3 text-gray-600">
-        Test your knowledge with realistic cybersecurity scenarios,
-        multiple-choice questions and instant feedback.
-    </p>
-    <Link
-        to="/challenges"
-        className="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
-    >
-        Play Cybersecurity Challenges →
-    </Link>
-</section>
-
+                                  
+                        {/* Cybersecurity challenge feature - Nadine*/}
+                        <section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
+                            <h3 className="text-indigo-500 text-2xl font-bold">
+                                Ready for a Challenge?
+                            </h3>
+                            <p className="my-3 text-gray-600">
+                                Test your knowledge with realistic cybersecurity scenarios,
+                                multiple-choice questions and instant feedback.
+                            </p>
+                            <Link
+                                to="/challenges"
+                                className="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
+                            >
+                                Play Cybersecurity Challenges →
+                            </Link>
+                        </section>
 
                         {/* [Daniel] Continue learning part... presumably displaying the last lesson the user was learning */}
                         <section className="flex flex-col mb-20">

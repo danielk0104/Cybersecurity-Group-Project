@@ -1,3 +1,4 @@
+import Landing from "./landing/Landing"
 import Login from "./login/Login"
 import Experience from "./experience/Experience"
 import Home from "./home/Home"
@@ -8,7 +9,8 @@ function App() {
   return (
     <div className="min-h-screen shadow-md">
       <Routes>
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/experience" element={<Experience />} />
         <Route path="/home" element={<Home />} />
         <Route path="/challenges" element={<Challenges />} />
