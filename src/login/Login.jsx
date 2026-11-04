@@ -1,9 +1,18 @@
 import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
 import BackButton from "../components/BackButton"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 
 function Login() {
+    // [Daniel] Navigation hook
+    const navigate= useNavigate()
+
+    // [Daniel] Link to next page from form submission
+    function handleSubmit(nav) {
+        nav.preventDefault()
+        navigate("/home")
+    }
+
     return (
         <div className="bg-gray-100">
             <div className="animate-slide">
@@ -16,11 +25,16 @@ function Login() {
                         </section>
 
                         <section className="flex flex-col">
-                            <AccountForm />
+                            {/* [Daniel] Login form */}
+                            <form onSubmit={handleSubmit}>
+                                <AccountForm />
+                                <div className="flex flex-col mt-5 items-center">
+                                    <button className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" type="submit">Login</button>
+                                </div>
+                            </form>
                         </section>
 
-                        <section className="flex flex-col p-5 items-center">
-                            <Link className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" to="/home">Login</Link>
+                        <section className="flex flex-col items-center">
                             <Link className="text-indigo-500 min-w-100 mt-3 text-center text-xl font-bold" to="/">Forgot Password?</Link>
                         </section>
                     </main>
