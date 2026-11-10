@@ -117,6 +117,17 @@ if (challengeCount === 0) {
     seedChallenges(sampleChallenges);
 }
 
+// The user accounts table for login and registration - Nadine
+db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        experience TEXT,
+        createdAt TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+`);
+
 console.log("CyberQuest database is ready!");
 
 module.exports = db;

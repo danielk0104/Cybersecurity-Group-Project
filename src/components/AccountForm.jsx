@@ -1,9 +1,8 @@
 import { useState } from "react"
 
-function AccountForm() {
-    const [email, setEmail] = useState("")
-    const [pass, setPass] = useState("")
-
+//Account form function section changed - Nadine
+function AccountForm({ email, setEmail, pass, setPass }) {
+//Rest of code below by Daniel
     return (
         <div>
             {/* [Daniel] Field for email address */}

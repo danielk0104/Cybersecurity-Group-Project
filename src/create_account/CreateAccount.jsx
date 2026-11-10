@@ -2,16 +2,49 @@ import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
 import BackButton from "../components/BackButton"
 import { useNavigate } from "react-router-dom"
+import { useState } from "react"
+//UseState section added - Nadine
 
 function CreateAccount() {
     // [Daniel] Navigation hook
     const navigate = useNavigate()
 
+    //Form section added - Nadine
+    const [email, setEmail] = useState("")
+    const [pass, setPass] = useState("")
+    const [experience, setExperience] = useState("Beginner")
+    const [error, setError] = useState("")
+    const [loading, setLoading] = useState(false)
+    
+
     // [Daniel] Link to next page from form submission
-    function handleSubmit(nav) {
+    async function handleSubmit(nav) {
         nav.preventDefault()
+        //Additional section added - Nadine
+        setError("")
+        setLoading(true)
+
+        try{
+            const response = await fetch("http://localhost:5000/api/register", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({ email, password:pass, experience})
+            })
+            const data = await response.json()
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to create account.")
+            }
+        //Line below - Daniel
         navigate("/home")
+    } catch (error) {
+        setError(error.message)
+    } finally {
+        setLoading(false)
     }
+}
 
     return (
         <div className="bg-gray-100">
@@ -27,9 +60,21 @@ function CreateAccount() {
                         <section className="flex flex-col">
                             {/* [Daniel] Create account form */}
                             <form onSubmit={handleSubmit}>
-                                <AccountForm />
+                                {/* [Nadine] Account form component edited */}
+                                {error && (
+                                    <p className="text-red-500 text-center">{error}</p>)}
+                                    {loading && (
+                                        <p className="text-center">Creating account...</p>)}
+                                <AccountForm
+                                    email={email}
+                                    setEmail={setEmail}
+                                    pass={pass}
+                                    setPass={setPass}
+                                />
+                                {/* Extra form details (email, password) added above - Nadine 
+                                Also altered the continue button below a little*/}
                                 <div className="flex flex-col mt-5 items-center">
-                                    <button className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" type="submit">Continue</button>
+                                    <button className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" type="submit" disabled={loading}>{loading ? "Creating Account..." : "Continue"}</button>
                                 </div>
                             </form>
                         </section>

@@ -1,13 +1,64 @@
 const express = require("express");
 const cors = require("cors");
+const bcrypt = require("bcrypt");
+const cookieParser = require("cookie-parser");
 const db = require("./database");
 
 const app = express();
 const PORT = 5000;
 
-app.use(cors());
+//Creates HTTP-only session cookies, temporary sessions, cleared when backend restarts
+app.use(cors({
+  origin: "http://localhost:5173",
+  credentials: true
+}));
+
 app.use(express.json());
-//Will edit later, this should be for the learning hub - Nadine
+app.use(cookieParser());
+
+const crypto = require("crypto");
+
+// Temporary in-memory sessions for local development
+const sessions = new Map();
+
+function createSession(userId, res) {
+  const token = crypto.randomBytes(32).toString("hex");
+
+  sessions.set(token, {
+    userId,
+    expires: Date.now() + 24 * 60 * 60 * 1000
+  });
+
+  res.cookie("cyberquest_session", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    maxAge: 24 * 60 * 60 * 1000,
+    path: "/"
+  });
+}
+
+function getSession(req) {
+  const cookies = (req.headers.cookie || "").split(";");
+
+  const sessionCookie = cookies
+    .map(cookie => cookie.trim())
+    .find(cookie => cookie.startsWith("cyberquest_session="));
+
+  if (!sessionCookie) return null;
+
+  const token = sessionCookie.split("=")[1];
+  const session = sessions.get(token);
+
+  if (!session || session.expires < Date.now()) {
+    sessions.delete(token);
+    return null;
+  }
+
+  return session;
+}
+
+
 const lessons = [
   {
     id: 1,
@@ -239,6 +290,175 @@ app.get("/api/challenges/generated", async (req, res) => {
 });
 
 
+  // REGISTER NEW USER
+app.post("/api/register", async (req, res) => {
+  try {
+    const { email, password, experience } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        error: "Email and password are required."
+      });
+    }
+
+    const normalisedEmail = email.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalisedEmail)) {
+      return res.status(400).json({
+        error: "Please enter a valid email address."
+      });
+    }
+
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({
+        error: "Password must be between 8 and 72 characters."
+      });
+    }
+
+    const existingUser = db.prepare(
+      "SELECT id FROM users WHERE email = ?"
+    ).get(normalisedEmail);
+
+    if (existingUser) {
+      return res.status(409).json({
+        error: "An account with this email already exists."
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const result = db.prepare(`
+      INSERT INTO users (email, password, experience)
+      VALUES (?, ?, ?)
+    `).run(
+      normalisedEmail,
+      passwordHash,
+      experience || null
+    );
+
+    createSession(result.lastInsertRowid, res);
+
+    res.status(201).json({
+      message: "Account created successfully!",
+      user: {
+        id: result.lastInsertRowid,
+        email: normalisedEmail,
+        experience: experience || null
+      }
+    });
+
+  } catch (error) {
+    console.error("Registration error:", error);
+    res.status(500).json({
+      error: "Could not create account."
+    });
+  }
+});
+// LOGIN EXISTING USER
+app.post("/api/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        error: "Email and password are required."
+      });
+    }
+
+    const normalisedEmail = email.trim().toLowerCase();
+
+    const user = db.prepare(
+      "SELECT * FROM users WHERE email = ?"
+    ).get(normalisedEmail);
+
+    if (!user) {
+      return res.status(401).json({
+        error: "Invalid email or password."
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user.password
+    );
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        error: "Invalid email or password."
+      });
+    }
+
+    createSession(user.id, res);
+
+    res.json({
+      message: "Login successful!",
+      user: {
+        id: user.id,
+        email: user.email,
+        experience: user.experience
+      }
+    });
+
+  } catch (error) {
+    console.error("Login error:", error);
+    res.status(500).json({
+      error: "Login failed."
+    });
+  }
+});
+// CHECK CURRENT USER
+app.get("/api/me", (req, res) => {
+  const session = getSession(req);
+
+  if (!session) {
+    return res.status(401).json({
+      error: "Not logged in."
+    });
+  }
+
+  const user = db.prepare(`
+    SELECT id, email, experience
+    FROM users
+    WHERE id = ?
+  `).get(session.userId);
+
+  if (!user) {
+    return res.status(401).json({
+      error: "User not found."
+    });
+  }
+
+  res.json({ user });
+});
+
+
+// LOGOUT
+app.post("/api/logout", (req, res) => {
+  const session = getSession(req);
+
+  if (session) {
+    const token = (req.headers.cookie || "")
+      .split(";")
+      .map(cookie => cookie.trim())
+      .find(cookie => cookie.startsWith("cyberquest_session="))
+      ?.split("=")[1];
+
+    if (token) sessions.delete(token);
+  }
+
+  res.clearCookie("cyberquest_session", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    path: "/"
+  });
+
+  res.json({
+    message: "Logged out successfully."
+  });
+});
+
+//Start the server
 app.listen(PORT, () => {
   console.log(`API running at http://localhost:${PORT}`);
 });
