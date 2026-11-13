@@ -89,6 +89,17 @@ function CreateAccount() {
                                     setPass={setPass}
                                 />
 
+                                                            <p className="text-sm text-gray-600 px-5">
+                                Your password must contain:
+                            </p>
+                            <ul className="text-sm text-gray-600 px-8 list-disc">
+                                <li>At least 8 characters</li>
+                                <li>One uppercase letter</li>
+                                <li>One lowercase letter</li>
+                                <li>One number</li>
+                                <li>One special character (!, @, #, etc.)</li>
+                            </ul>
+
                                 {/* Extra form details (email, password) added above - Nadine 
                                 Also altered the continue button below a little*/}
                                 <div className="flex flex-col mt-5 items-center">

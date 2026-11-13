@@ -1,464 +1,653 @@
+
 const express = require("express");
+
 const cors = require("cors");
+
 const bcrypt = require("bcrypt");
+
 const cookieParser = require("cookie-parser");
+
 const db = require("./database");
 
 const app = express();
+
 const PORT = 5000;
 
 //Creates HTTP-only session cookies, temporary sessions, cleared when backend restarts
+
 app.use(cors({
-  origin: "http://localhost:5173",
-  credentials: true
+    origin: "http://localhost:5173",
+    credentials: true
 }));
 
 app.use(express.json());
+
 app.use(cookieParser());
 
 const crypto = require("crypto");
 
 // Temporary in-memory sessions for local development
+
 const sessions = new Map();
 
 function createSession(userId, res) {
-  const token = crypto.randomBytes(32).toString("hex");
 
-  sessions.set(token, {
-    userId,
-    expires: Date.now() + 24 * 60 * 60 * 1000
-  });
+    const token = crypto.randomBytes(32).toString("hex");
 
-  res.cookie("cyberquest_session", token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: false,
-    maxAge: 24 * 60 * 60 * 1000,
-    path: "/"
-  });
+    sessions.set(token, {
+        userId,
+        expires: Date.now() + 24 * 60 * 60 * 1000
+    });
+
+    res.cookie("cyberquest_session", token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: false,
+        maxAge: 24 * 60 * 60 * 1000,
+        path: "/"
+    });
 }
 
 function getSession(req) {
-  const cookies = (req.headers.cookie || "").split(";");
 
-  const sessionCookie = cookies
-    .map(cookie => cookie.trim())
-    .find(cookie => cookie.startsWith("cyberquest_session="));
+    const cookies = (req.headers.cookie || "").split(";");
 
-  if (!sessionCookie) return null;
+    const sessionCookie = cookies
+        .map(cookie => cookie.trim())
+        .find(cookie => cookie.startsWith("cyberquest_session="));
 
-  const token = sessionCookie.split("=")[1];
-  const session = sessions.get(token);
+    if (!sessionCookie) return null;
 
-  if (!session || session.expires < Date.now()) {
-    sessions.delete(token);
-    return null;
-  }
+    const token = sessionCookie.split("=")[1];
 
-  return session;
+    const session = sessions.get(token);
+
+    if (!session || session.expires < Date.now()) {
+        sessions.delete(token);
+        return null;
+    }
+
+    return session;
 }
 
 
 const lessons = [
-  {
-    id: 1,
-    title: "Phishing",
-    difficulty: "Beginner",
-    description:
-      "Learn how to identify suspicious emails, links and messages."
-  },
-  {
-    id: 2,
-    title: "Password Security",
-    difficulty: "Beginner",
-    description:
-      "Learn how to create strong passwords and use multi-factor authentication."
-  },
-  {
-    id: 3,
-    title: "Malware",
-    difficulty: "Intermediate",
-    description:
-      "Understand malicious software and how to protect your devices."
-  }
+
+    {
+        id: 1,
+        title: "Phishing",
+        difficulty: "Beginner",
+        description:
+            "Learn how to identify suspicious emails, links and messages."
+    },
+
+    {
+        id: 2,
+        title: "Password Security",
+        difficulty: "Beginner",
+        description:
+            "Learn how to create strong passwords and use multi-factor authentication."
+    },
+
+    {
+        id: 3,
+        title: "Malware",
+        difficulty: "Intermediate",
+        description:
+            "Understand malicious software and how to protect your devices."
+    }
+
 ];
 
 // Our first API endpoint
+
 app.get("/api/health", (req, res) => {
-  res.json({
-    status: "success",
-    message: "Cybersecurity API is running!"
-  });
+
+    res.json({
+        status: "success",
+        message: "Cybersecurity API is running!"
+    });
+
 });
 
 app.get("/api/lessons", (req, res) => {
-  res.json(lessons);
+
+    res.json(lessons);
+
 });
 
 // Get all challenges without revealing the answers
-app.get("/api/challenges", (req, res) => {
-  try {
-    const challenges = db.prepare(`
-      SELECT id, title, scenario, question, options, difficulty, topic
-      FROM challenges
-      ORDER BY id
-    `).all();
 
-    res.json(challenges.map((challenge) => ({
-      ...challenge,
-      options: JSON.parse(challenge.options)
-    })));
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Could not load challenges" });
-  }
+app.get("/api/challenges", (req, res) => {
+
+    try {
+
+        const challenges = db.prepare(`
+            SELECT id, title, scenario, question, options, difficulty, topic
+            FROM challenges
+            ORDER BY id
+        `).all();
+
+        res.json(challenges.map((challenge) => ({
+            ...challenge,
+            options: JSON.parse(challenge.options)
+        })));
+
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            error: "Could not load challenges"
+        });
+
+    }
+
 });
 
 // Check a submitted answer
+
 app.post("/api/challenges/:id/answer", (req, res) => {
-  const id = Number(req.params.id);
-  const { answerIndex } = req.body;
 
-  if (!Number.isInteger(id) || id < 1 ||
-      !Number.isInteger(answerIndex) || answerIndex < 0) {
-    return res.status(400).json({ error: "Invalid challenge ID or answer" });
-  }
+    const id = Number(req.params.id);
 
-  const challenge = db.prepare(`
-    SELECT correctAnswer, explanation, options
-    FROM challenges
-    WHERE id = ?
-  `).get(id);
+    const { answerIndex } = req.body;
 
-  if (!challenge) {
-    return res.status(404).json({ error: "Challenge not found" });
-  }
+    if (
+        !Number.isInteger(id) ||
+        id < 1 ||
+        !Number.isInteger(answerIndex) ||
+        answerIndex < 0
+    ) {
 
-  if (answerIndex >= JSON.parse(challenge.options).length) {
-    return res.status(400).json({ error: "Answer option does not exist" });
-  }
+        return res.status(400).json({
+            error: "Invalid challenge ID or answer"
+        });
 
-  res.json({
-    correct: answerIndex === challenge.correctAnswer,
-    explanation: challenge.explanation
-  });
+    }
+
+    const challenge = db.prepare(`
+        SELECT correctAnswer, explanation, options
+        FROM challenges
+        WHERE id = ?
+    `).get(id);
+
+    if (!challenge) {
+
+        return res.status(404).json({
+            error: "Challenge not found"
+        });
+
+    }
+
+    if (answerIndex >= JSON.parse(challenge.options).length) {
+
+        return res.status(400).json({
+            error: "Answer option does not exist"
+        });
+
+    }
+
+    res.json({
+        correct: answerIndex === challenge.correctAnswer,
+        explanation: challenge.explanation
+    });
+
 });
 
 // MITRE ATT&CK techniques - Nadine
-app.get("/api/attack/techniques", async (req, res) => {
-  try {
-    const response = await fetch(
-      "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
-    );
 
-    if (!response.ok) {
-      throw new Error("MITRE data request failed");
+app.get("/api/attack/techniques", async (req, res) => {
+
+    try {
+
+        const response = await fetch(
+            "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
+        );
+
+        if (!response.ok) {
+            throw new Error("MITRE data request failed");
+        }
+
+        const data = await response.json();
+
+        const techniques = data.objects
+            .filter(
+                (item) =>
+                    item.type === "attack-pattern" &&
+                    !item.revoked &&
+                    !item.deprecated
+            )
+            .slice(0, Math.min(Number(req.query.limit) || 5, 10))
+            .map((item) => ({
+
+                name: item.name,
+
+                description: item.description || "No description available.",
+
+                id:
+                    item.external_references?.find(
+                        (ref) => ref.source_name === "mitre-attack"
+                    )?.external_id || "N/A",
+
+                url:
+                    item.external_references?.find(
+                        (ref) => ref.source_name === "mitre-attack"
+                    )?.url || "https://attack.mitre.org/"
+
+            }));
+
+        res.json(techniques);
+
+    } catch (error) {
+
+        console.error("MITRE API error:", error.message);
+
+        res.status(502).json({
+            error: "Could not load MITRE ATT&CK data."
+        });
+
     }
 
-    const data = await response.json();
-
-    const techniques = data.objects
-      .filter(
-        (item) =>
-          item.type === "attack-pattern" &&
-          !item.revoked &&
-          !item.deprecated
-      )
-      .slice(0, Math.min(Number(req.query.limit) || 5, 10))
-      .map((item) => ({
-        name: item.name,
-        description: item.description || "No description available.",
-        id:
-          item.external_references?.find(
-            (ref) => ref.source_name === "mitre-attack"
-          )?.external_id || "N/A",
-        url:
-          item.external_references?.find(
-            (ref) => ref.source_name === "mitre-attack"
-          )?.url || "https://attack.mitre.org/",
-      }));
-
-    res.json(techniques);
-  } catch (error) {
-    console.error("MITRE API error:", error.message);
-    res.status(502).json({ error: "Could not load MITRE ATT&CK data." });
-  }
 });
 
 // Recent vulnerabilities from the NIST NVD - Nadine
-app.get("/api/external/vulnerabilities", async (req, res) => {
-  try {
-    const response = await fetch(
-      "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=10"
-    );
 
-    if (!response.ok) {
-      throw new Error("NVD data request failed");
+app.get("/api/external/vulnerabilities", async (req, res) => {
+
+    try {
+
+        const response = await fetch(
+            "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=10"
+        );
+
+        if (!response.ok) {
+            throw new Error("NVD data request failed");
+        }
+
+        const data = await response.json();
+
+        const vulnerabilities = (data.vulnerabilities || []).map((entry) => {
+
+            const cve = entry.cve;
+
+            const description =
+                cve.descriptions?.find((item) => item.lang === "en")?.value ||
+                "No description available.";
+
+            return {
+
+                id: cve.id,
+
+                description,
+
+                published: cve.published,
+
+                url: `https://nvd.nist.gov/vuln/detail/${cve.id}`
+
+            };
+
+        });
+
+        res.json(vulnerabilities);
+
+    } catch (error) {
+
+        console.error("NVD API error:", error.message);
+
+        res.status(502).json({
+            error: "Could not load NIST vulnerability data. Please try again."
+        });
+
     }
 
-    const data = await response.json();
-
-    const vulnerabilities = (data.vulnerabilities || []).map((entry) => {
-      const cve = entry.cve;
-      const description =
-        cve.descriptions?.find((item) => item.lang === "en")?.value ||
-        "No description available.";
-
-      return {
-        id: cve.id,
-        description,
-        published: cve.published,
-        url: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
-      };
-    });
-
-    res.json(vulnerabilities);
-  } catch (error) {
-    console.error("NVD API error:", error.message);
-    res.status(502).json({
-      error: "Could not load NIST vulnerability data. Please try again.",
-    });
-  }
 });
 
 
 app.get("/api/challenges/generated", async (req, res) => {
-  try {
-    const response = await fetch(
-      "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
-    );
 
-    if (!response.ok) throw new Error("MITRE request failed");
+    try {
 
-    const data = await response.json();
+        const response = await fetch(
+            "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
+        );
 
-    const techniques = data.objects
-      .filter(
-        (item) =>
-          item.type === "attack-pattern" &&
-          !item.revoked &&
-          !item.x_mitre_deprecated &&
-          item.name &&
-          item.external_references?.some(
-            (ref) => ref.source_name === "mitre-attack"
-          )
-      )
-      .slice(0, 10);
+        if (!response.ok) {
+            throw new Error("MITRE request failed");
+        }
 
-    const questions = techniques.slice(0, 5).map((technique, index) => {
-      const ref = technique.external_references.find(
-        (item) => item.source_name === "mitre-attack"
-      );
+        const data = await response.json();
 
-      const scenarios = [
-        `A security analyst discovers suspicious activity involving "${technique.name}". What is the best first step?`,
-        `An organisation wants to defend against "${technique.name}". What should its security team do?`,
-        `During an investigation, a team identifies possible use of "${technique.name}". What should they do next?`,
-        `A security team is reviewing the MITRE ATT&CK technique "${technique.name}". Which action is most appropriate?`,
-        `A possible "${technique.name}" technique has been detected. What should the analyst do?`,
-      ];
+        const techniques = data.objects
+            .filter(
+                (item) =>
+                    item.type === "attack-pattern" &&
+                    !item.revoked &&
+                    !item.x_mitre_deprecated &&
+                    item.name &&
+                    item.external_references?.some(
+                        (ref) => ref.source_name === "mitre-attack"
+                    )
+            )
+            .slice(0, 10);
 
-      return {
-        id: `mitre-${ref.external_id}`,
-        title: technique.name,
-        topic: "MITRE ATT&CK",
-        difficulty: "Intermediate",
-        scenario: scenarios[index],
-        question: "Which response is the most appropriate?",
-        options: [
-          "Investigate the evidence and follow the organisation's incident response procedures.",
-          "Ignore the alert because the activity is always harmless.",
-          "Disable all security monitoring tools.",
-          "Immediately delete all system logs.",
-        ],
-        answerIndex: 0,
-        explanation:
-          `${technique.description?.slice(0, 350) || technique.name} ` +
-          "Investigate the evidence and follow incident response procedures.",
-        reference: ref.external_id,
-        url: `https://attack.mitre.org/techniques/${ref.external_id.replace(".", "/")}/`,
-      };
-    });
+        const questions = techniques.slice(0, 5).map((technique, index) => {
 
-    res.json(questions);
-  } catch (error) {
-    console.error("Generated challenges error:", error.message);
-    res.status(502).json({
-      error: "Could not generate challenges from MITRE ATT&CK data.",
-    });
-  }
+            const ref = technique.external_references.find(
+                (item) => item.source_name === "mitre-attack"
+            );
+
+            const scenarios = [
+
+                `A security analyst discovers suspicious activity involving "${technique.name}". What is the best first step?`,
+
+                `An organisation wants to defend against "${technique.name}". What should its security team do?`,
+
+                `During an investigation, a team identifies possible use of "${technique.name}". What should they do next?`,
+
+                `A security team is reviewing the MITRE ATT&CK technique "${technique.name}". Which action is most appropriate?`,
+
+                `A possible "${technique.name}" technique has been detected. What should the analyst do?`
+
+            ];
+
+            return {
+
+                id: `mitre-${ref.external_id}`,
+
+                title: technique.name,
+
+                topic: "MITRE ATT&CK",
+
+                difficulty: "Intermediate",
+
+                scenario: scenarios[index],
+
+                question: "Which response is the most appropriate?",
+
+                options: [
+
+                    "Investigate the evidence and follow the organisation's incident response procedures.",
+
+                    "Ignore the alert because the activity is always harmless.",
+
+                    "Disable all security monitoring tools.",
+
+                    "Immediately delete all system logs."
+
+                ],
+
+                answerIndex: 0,
+
+                explanation:
+                    `${technique.description?.slice(0, 350) || technique.name} ` +
+                    "Investigate the evidence and follow incident response procedures.",
+
+                reference: ref.external_id,
+
+                url: `https://attack.mitre.org/techniques/${ref.external_id.replace(".", "/")}/`
+
+            };
+
+        });
+
+        res.json(questions);
+
+    } catch (error) {
+
+        console.error("Generated challenges error:", error.message);
+
+        res.status(502).json({
+            error: "Could not generate challenges from MITRE ATT&CK data."
+        });
+
+    }
+
 });
 
 
   // REGISTER NEW USER
+
 app.post("/api/register", async (req, res) => {
-  try {
-    const { email, password, experience } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({
-        error: "Email and password are required."
-      });
+    try {
+
+        const { email, password, experience } = req.body;
+
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
+
+            return res.status(400).json({
+                error: "Email and password are required."
+            });
+
+        }
+
+        const normalisedEmail = email.trim().toLowerCase();
+
+        // Check basic email format
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalisedEmail)) {
+
+            return res.status(400).json({
+                error: "Please enter a valid email address."
+            });
+
+        }
+
+        // Check password requirements
+
+        const passwordValid =
+            password.length >= 8 &&
+            password.length <= 72 &&
+            /[A-Z]/.test(password) &&
+            /[a-z]/.test(password) &&
+            /[0-9]/.test(password) &&
+            /[^A-Za-z0-9]/.test(password);
+
+        if (!passwordValid) {
+
+            return res.status(400).json({
+                error: "Password must be 8–72 characters and include an uppercase letter, lowercase letter, number and special character."
+            });
+
+        }
+
+        const existingUser = db.prepare(
+            "SELECT id FROM users WHERE email = ?"
+        ).get(normalisedEmail);
+
+        if (existingUser) {
+
+            return res.status(409).json({
+                error: "An account with this email already exists."
+            });
+
+        }
+
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        const result = db.prepare(`
+            INSERT INTO users (email, password, experience)
+            VALUES (?, ?, ?)
+        `).run(
+            normalisedEmail,
+            passwordHash,
+            experience || null
+        );
+
+        createSession(result.lastInsertRowid, res);
+
+        res.status(201).json({
+
+            message: "Account created successfully!",
+
+            user: {
+                id: result.lastInsertRowid,
+                email: normalisedEmail,
+                experience: experience || null
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error("Registration error:", error);
+
+        res.status(500).json({
+            error: "Could not create account."
+        });
+
     }
 
-    const normalisedEmail = email.trim().toLowerCase();
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalisedEmail)) {
-      return res.status(400).json({
-        error: "Please enter a valid email address."
-      });
-    }
-
-    if (password.length < 8 || password.length > 72) {
-      return res.status(400).json({
-        error: "Password must be between 8 and 72 characters."
-      });
-    }
-
-    const existingUser = db.prepare(
-      "SELECT id FROM users WHERE email = ?"
-    ).get(normalisedEmail);
-
-    if (existingUser) {
-      return res.status(409).json({
-        error: "An account with this email already exists."
-      });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    const result = db.prepare(`
-      INSERT INTO users (email, password, experience)
-      VALUES (?, ?, ?)
-    `).run(
-      normalisedEmail,
-      passwordHash,
-      experience || null
-    );
-
-    createSession(result.lastInsertRowid, res);
-
-    res.status(201).json({
-      message: "Account created successfully!",
-      user: {
-        id: result.lastInsertRowid,
-        email: normalisedEmail,
-        experience: experience || null
-      }
-    });
-
-  } catch (error) {
-    console.error("Registration error:", error);
-    res.status(500).json({
-      error: "Could not create account."
-    });
-  }
 });
-// LOGIN EXISTING USER
-app.post("/api/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({
-        error: "Email and password are required."
-      });
+// LOGIN EXISTING USER
+
+app.post("/api/login", async (req, res) => {
+
+    try {
+
+        const { email, password } = req.body;
+
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
+
+            return res.status(400).json({
+                error: "Email and password are required."
+            });
+
+        }
+
+        const normalisedEmail = email.trim().toLowerCase();
+
+        const user = db.prepare(
+            "SELECT * FROM users WHERE email = ?"
+        ).get(normalisedEmail);
+
+        if (!user) {
+
+            return res.status(401).json({
+                error: "Invalid email or password."
+            });
+
+        }
+
+        const passwordMatches = await bcrypt.compare(
+            password,
+            user.password
+        );
+
+        if (!passwordMatches) {
+
+            return res.status(401).json({
+                error: "Invalid email or password."
+            });
+
+        }
+
+        createSession(user.id, res);
+
+        res.json({
+
+            message: "Login successful!",
+
+            user: {
+                id: user.id,
+                email: user.email,
+                experience: user.experience
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error("Login error:", error);
+
+        res.status(500).json({
+            error: "Login failed."
+        });
+
     }
 
-    const normalisedEmail = email.trim().toLowerCase();
+});
 
-    const user = db.prepare(
-      "SELECT * FROM users WHERE email = ?"
-    ).get(normalisedEmail);
+// CHECK CURRENT USER
+
+app.get("/api/me", (req, res) => {
+
+    const session = getSession(req);
+
+    if (!session) {
+
+        return res.status(401).json({
+            error: "Not logged in."
+        });
+
+    }
+
+    const user = db.prepare(`
+        SELECT id, email, experience
+        FROM users
+        WHERE id = ?
+    `).get(session.userId);
 
     if (!user) {
-      return res.status(401).json({
-        error: "Invalid email or password."
-      });
+
+        return res.status(401).json({
+            error: "User not found."
+        });
+
     }
 
-    const passwordMatches = await bcrypt.compare(
-      password,
-      user.password
-    );
+    res.json({ user });
 
-    if (!passwordMatches) {
-      return res.status(401).json({
-        error: "Invalid email or password."
-      });
-    }
-
-    createSession(user.id, res);
-
-    res.json({
-      message: "Login successful!",
-      user: {
-        id: user.id,
-        email: user.email,
-        experience: user.experience
-      }
-    });
-
-  } catch (error) {
-    console.error("Login error:", error);
-    res.status(500).json({
-      error: "Login failed."
-    });
-  }
-});
-// CHECK CURRENT USER
-app.get("/api/me", (req, res) => {
-  const session = getSession(req);
-
-  if (!session) {
-    return res.status(401).json({
-      error: "Not logged in."
-    });
-  }
-
-  const user = db.prepare(`
-    SELECT id, email, experience
-    FROM users
-    WHERE id = ?
-  `).get(session.userId);
-
-  if (!user) {
-    return res.status(401).json({
-      error: "User not found."
-    });
-  }
-
-  res.json({ user });
 });
 
 
 // LOGOUT
+
 app.post("/api/logout", (req, res) => {
-  const session = getSession(req);
 
-  if (session) {
-    const token = (req.headers.cookie || "")
-      .split(";")
-      .map(cookie => cookie.trim())
-      .find(cookie => cookie.startsWith("cyberquest_session="))
-      ?.split("=")[1];
+    const session = getSession(req);
 
-    if (token) sessions.delete(token);
-  }
+    if (session) {
 
-  res.clearCookie("cyberquest_session", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: false,
-    path: "/"
-  });
+        const token = (req.headers.cookie || "")
+            .split(";")
+            .map(cookie => cookie.trim())
+            .find(cookie => cookie.startsWith("cyberquest_session="))
+            ?.split("=")[1];
 
-  res.json({
-    message: "Logged out successfully."
-  });
+        if (token) sessions.delete(token);
+
+    }
+
+    res.clearCookie("cyberquest_session", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: false,
+        path: "/"
+    });
+
+    res.json({
+        message: "Logged out successfully."
+    });
+
 });
 
 //Start the server
+
 app.listen(PORT, () => {
-  console.log(`API running at http://localhost:${PORT}`);
+
+    console.log(`API running at http://localhost:${PORT}`);
+
 });
