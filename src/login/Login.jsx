@@ -1,3 +1,5 @@
+
+import { useState } from "react"
 import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
 import BackButton from "../components/BackButton"
@@ -5,12 +7,51 @@ import { Link, useNavigate } from "react-router-dom"
 
 function Login() {
     // [Daniel] Navigation hook
-    const navigate= useNavigate()
+    const navigate = useNavigate()
+
+    // [Nadine] Store email and password entered by the user
+    const [email, setEmail] = useState("")
+    const [pass, setPass] = useState("")
+
+    // [Nadine] Store login errors and loading status
+    const [error, setError] = useState("")
+    const [loading, setLoading] = useState(false)
 
     // [Daniel] Link to next page from form submission
-    function handleSubmit(nav) {
-        nav.preventDefault()
-        navigate("/home")
+    // [Nadine] Connect login form to the backend API
+    async function handleSubmit(event) {
+        event.preventDefault()
+        setError("")
+        setLoading(true)
+
+        try {
+            const response = await fetch("http://localhost:5000/api/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    email,
+                    password: pass
+                })
+            })
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.error || "Login failed.")
+            }
+
+            // [Nadine] Navigate only after successful authentication
+            navigate("/home")
+
+        } catch (err) {
+            console.error("Login error:", err)
+            setError(err.message || "Could not connect to the server.")
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (
@@ -27,15 +68,36 @@ function Login() {
                         <section className="flex flex-col">
                             {/* [Daniel] Login form */}
                             <form onSubmit={handleSubmit}>
-                                <AccountForm />
+                                <AccountForm
+                                    email={email}
+                                    setEmail={setEmail}
+                                    pass={pass}
+                                    setPass={setPass}
+                                />
+
+                                {/* [Nadine] Display login errors */}
+                                {error && (
+                                    <p className="text-red-600 text-center font-semibold">
+                                        {error}
+                                    </p>
+                                )}
+
                                 <div className="flex flex-col mt-5 items-center">
-                                    <button className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" type="submit">Login</button>
+                                    <button
+                                        className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold disabled:opacity-50"
+                                        type="submit"
+                                        disabled={loading}
+                                    >
+                                        {loading ? "Logging in..." : "Login"}
+                                    </button>
                                 </div>
                             </form>
                         </section>
 
                         <section className="flex flex-col items-center">
-                            <Link className="text-indigo-500 min-w-100 mt-3 text-center text-xl font-bold" to="/">Forgot Password?</Link>
+                            <Link className="text-indigo-500 min-w-100 mt-3 text-center text-xl font-bold" to="/">
+                                Forgot Password?
+                            </Link>
                         </section>
                     </main>
                 </div>
