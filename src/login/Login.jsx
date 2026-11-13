@@ -95,7 +95,10 @@ function Login() {
                         </section>
 
                         <section className="flex flex-col items-center">
-                            <Link className="text-indigo-500 min-w-100 mt-3 text-center text-xl font-bold" to="/">
+                            <Link
+                                className="text-indigo-500 min-w-100 mt-3 text-center text-xl font-bold"
+                                to="/forgot-password"
+                            >
                                 Forgot Password?
                             </Link>
                         </section>

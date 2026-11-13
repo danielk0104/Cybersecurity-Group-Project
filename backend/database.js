@@ -128,6 +128,27 @@ db.exec(`
     )
 `);
 
+
+// Table to store password reset tokens - Nadine
+db.exec(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        tokenHash TEXT UNIQUE NOT NULL,
+        expiresAt TEXT NOT NULL,
+        usedAt TEXT,
+        createdAt TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (userId) REFERENCES users(id)
+    )
+`);
+
+// Index to make password reset token lookups faster
+db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_password_reset_token_hash
+    ON password_reset_tokens(tokenHash)
+`);
+
+
 console.log("CyberQuest database is ready!");
 
 module.exports = db;

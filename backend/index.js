@@ -580,6 +580,176 @@ app.post("/api/login", async (req, res) => {
 
 });
 
+
+/* FORGOT PASSWORD
+   For local development, the reset link is printed in the backend terminal.
+   No email service is required for this demonstration.
+*/
+
+app.post("/api/forgot-password", (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (typeof email !== "string" || !email.trim()) {
+            return res.status(400).json({
+                error: "Please enter your email address."
+            });
+        }
+
+        const normalisedEmail = email.trim().toLowerCase();
+
+        // Use the same response whether the account exists or not.
+        const message =
+            "If an account exists with that email, a password reset link has been generated.";
+
+        const user = db.prepare(
+            "SELECT id FROM users WHERE email = ?"
+        ).get(normalisedEmail);
+
+        if (user) {
+            // Generate a random, single-use reset token.
+            const resetToken = crypto.randomBytes(32).toString("hex");
+
+            // Only store the hash of the token in the database.
+            const tokenHash = crypto
+                .createHash("sha256")
+                .update(resetToken)
+                .digest("hex");
+
+            // The reset link expires after 15 minutes.
+            const expiresAt = new Date(
+                Date.now() + 15 * 60 * 1000
+            ).toISOString();
+
+            // Remove old reset tokens for this user.
+            db.prepare(
+                "DELETE FROM password_reset_tokens WHERE userId = ?"
+            ).run(user.id);
+
+            db.prepare(`
+                INSERT INTO password_reset_tokens
+                (userId, tokenHash, expiresAt)
+                VALUES (?, ?, ?)
+            `).run(user.id, tokenHash, expiresAt);
+
+            const resetLink =
+                `http://localhost:5173/reset-password?token=${resetToken}`;
+
+            // Local development only: copy this link into your browser.
+            console.log("\nCyberQuest password reset link:");
+            console.log(resetLink);
+            console.log("This link expires in 15 minutes.\n");
+        }
+
+        res.json({ message });
+
+    } catch (error) {
+        console.error("Forgot password error:", error);
+        res.status(500).json({
+            error: "Could not process your password reset request."
+        });
+    }
+});
+
+
+/* RESET PASSWORD */
+
+app.post("/api/reset-password", async (req, res) => {
+    try {
+        const { token, password } = req.body;
+
+        if (
+            typeof token !== "string" ||
+            typeof password !== "string" ||
+            !token ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Reset token and new password are required."
+            });
+        }
+
+        // Apply the same password rules as registration.
+        const passwordValid =
+            password.length >= 8 &&
+            password.length <= 72 &&
+            /[A-Z]/.test(password) &&
+            /[a-z]/.test(password) &&
+            /[0-9]/.test(password) &&
+            /[^A-Za-z0-9]/.test(password);
+
+        if (!passwordValid) {
+            return res.status(400).json({
+                error: "Password must be 8–72 characters and include an uppercase letter, lowercase letter, number and special character."
+            });
+        }
+
+        // Hash the submitted token before looking it up.
+        const tokenHash = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        const resetRecord = db.prepare(`
+            SELECT id, userId, expiresAt, usedAt
+            FROM password_reset_tokens
+            WHERE tokenHash = ?
+        `).get(tokenHash);
+
+        if (
+            !resetRecord ||
+            resetRecord.usedAt ||
+            Date.parse(resetRecord.expiresAt) <= Date.now()
+        ) {
+            return res.status(400).json({
+                error: "This password reset link is invalid or has expired. Please request another one."
+            });
+        }
+
+        // Hash the new password before updating the account.
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        const updatePassword = db.transaction(() => {
+            db.prepare(
+                "UPDATE users SET password = ? WHERE id = ?"
+            ).run(passwordHash, resetRecord.userId);
+
+            // Mark this token as used.
+            db.prepare(`
+                UPDATE password_reset_tokens
+                SET usedAt = CURRENT_TIMESTAMP
+                WHERE id = ?
+            `).run(resetRecord.id);
+
+            // Invalidate any other reset links for this user.
+            db.prepare(`
+                DELETE FROM password_reset_tokens
+                WHERE userId = ? AND id != ?
+            `).run(resetRecord.userId, resetRecord.id);
+        });
+
+        updatePassword();
+
+        // Sign out this user's existing sessions.
+        for (const [sessionToken, session] of sessions.entries()) {
+            if (session.userId === resetRecord.userId) {
+                sessions.delete(sessionToken);
+            }
+        }
+
+        res.json({
+            message: "Your password has been reset successfully. Please log in with your new password."
+        });
+
+    } catch (error) {
+        console.error("Reset password error:", error);
+        res.status(500).json({
+            error: "Could not reset your password."
+        });
+    }
+});
+
+
 // CHECK CURRENT USER
 
 app.get("/api/me", (req, res) => {
