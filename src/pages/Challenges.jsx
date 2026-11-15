@@ -88,6 +88,42 @@ export default function Challenges() {
   const [generatedChallenges, setGeneratedChallenges] = useState([]);
   const [intelError, setIntelError] = useState("");
 
+  // Store the logged-in user's experience level
+  const [userExperience, setUserExperience] = useState("");
+  const [experienceLoading, setExperienceLoading] = useState(true);
+
+  // Get the logged-in user's experience level
+  useEffect(() => {
+    async function loadUserExperience() {
+      try {
+        const response = await fetch("http://localhost:5000/api/me", {
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          throw new Error("Could not load user experience.");
+        }
+
+        const data = await response.json();
+
+        setUserExperience(
+          ["Beginner", "Intermediate", "Advanced"].includes(
+            data.user.experience
+          )
+            ? data.user.experience
+            : "Beginner"
+        );
+      } catch (err) {
+        console.error("Could not load experience:", err);
+        setError("Could not load your experience level. Please log in again.");
+      } finally {
+        setExperienceLoading(false);
+      }
+    }
+
+    loadUserExperience();
+  }, []);
+
   // Load the original database challenges
   useEffect(() => {
     fetch("http://localhost:5000/api/challenges")
@@ -123,6 +159,25 @@ export default function Challenges() {
 
     loadGeneratedChallenges();
   }, []);
+
+  // Filter challenges based on the user's experience level
+  const allowedDifficulties = {
+    Beginner: ["Beginner"],
+    Intermediate: ["Beginner", "Intermediate"],
+    Advanced: ["Beginner", "Intermediate", "Advanced"],
+  };
+
+  const userDifficulties =
+    allowedDifficulties[userExperience] || ["Beginner"];
+
+  const filteredChallenges = challenges.filter((challenge) =>
+    userDifficulties.includes(challenge.difficulty)
+  );
+
+  const filteredGeneratedChallenges = generatedChallenges.filter(
+    (challenge) =>
+      userDifficulties.includes(challenge.difficulty)
+  );
 
   // Submit answers for the original database challenges
   async function submitAnswer(challenge) {
@@ -170,16 +225,36 @@ export default function Challenges() {
           Read each scenario, choose an answer, and test your cybersecurity knowledge.
         </p>
 
-        {loading && <p>Loading challenges...</p>}
+        {/* Display the user's experience level */}
+        {!experienceLoading && userExperience && (
+          <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+            <p className="font-semibold text-indigo-800">
+              Your learning level: {userExperience}
+            </p>
+            <p className="mt-1 text-sm text-indigo-700">
+              Your challenges are selected based on your experience level.
+            </p>
+          </div>
+        )}
+
+        {(loading || experienceLoading) && (
+          <p>Loading your personalised challenges...</p>
+        )}
+
         {error && <p className="mb-4 text-red-600">{error}</p>}
 
-        {!loading && !error && challenges.length === 0 && (
-          <p>No challenges found.</p>
-        )}
+        {!loading &&
+          !experienceLoading &&
+          !error &&
+          filteredChallenges.length === 0 && (
+            <p className="mb-6 text-gray-600">
+              No challenges are currently available for your experience level.
+            </p>
+          )}
 
         {/* Original challenges from your database */}
         <div className="space-y-6">
-          {challenges.map((challenge) => {
+          {filteredChallenges.map((challenge) => {
             const result = results[challenge.id];
 
             return (
@@ -265,13 +340,23 @@ export default function Challenges() {
             </p>
           )}
 
-          {!intelError && generatedChallenges.length === 0 && (
-            <p className="text-gray-600">
-              Loading real-world threat challenges...
-            </p>
-          )}
+          {!intelError &&
+            !experienceLoading &&
+            !loading &&
+            filteredGeneratedChallenges.length === 0 && (
+              <p className="text-gray-600">
+                No real-world threat challenges are currently available for your level.
+              </p>
+            )}
 
-          {generatedChallenges.map((challenge) => (
+          {!intelError &&
+            generatedChallenges.length === 0 && (
+              <p className="text-gray-600">
+                Loading real-world threat challenges...
+              </p>
+            )}
+
+          {filteredGeneratedChallenges.map((challenge) => (
             <GeneratedChallenge
               key={challenge.id}
               challenge={challenge}
