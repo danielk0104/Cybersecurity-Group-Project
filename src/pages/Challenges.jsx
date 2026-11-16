@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import InteractiveScenario from "./InteractiveScenario";
 
 // Interactive component for API-generated challenges
 function GeneratedChallenge({ challenge }) {
@@ -138,7 +139,7 @@ export default function Challenges() {
       })
       .then(setChallenges)
       .catch(() =>
-        setError("Could not connect to the challenge API. Is your backend running?")
+        setError("Could not connect to the challenge API. Is the backend running?")
       )
       .finally(() => setLoading(false));
   }, []);
@@ -333,8 +334,12 @@ export default function Challenges() {
                 <p className="text-gray-600 mb-6">
                   These questions are for the {selectedDifficulty.toLowerCase()} level only.
                 </p>
+                {/* Interactive cybersecurity scenarios */}
+                <div className="mb-8">
+                  <InteractiveScenario difficulty={selectedDifficulty} />
+                </div>
 
-                {/* Original challenges from your database */}
+                {/* Original challenges from the database */}
                 <div className="space-y-6">
                   {filteredChallenges.map((challenge) => {
                     const result = results[challenge.id];
@@ -437,7 +442,7 @@ export default function Challenges() {
 
                 {intelError && (
                   <p className="mt-6 text-red-600">
-                    {intelError} Make sure your backend is running.
+                    {intelError} Make sure the backend is running.
                   </p>
                 )}
               </>
