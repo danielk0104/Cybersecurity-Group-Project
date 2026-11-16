@@ -1,3 +1,4 @@
+
 import Header from "../components/Header"
 import Menu from "../components/Menu"
 import LessonItem from "./LessonItem"
@@ -10,6 +11,13 @@ function Lessons() {
 
     // [Daniel] Variable for searching lessons
     const [searchLessons, setSearchLessons] = useState("")
+
+    // Experience level of the logged-in user - Nadine
+    const [userExperience, setUserExperience] = useState("Beginner")
+    const [experienceLoading, setExperienceLoading] = useState(true)
+
+    // Selected lesson difficulty - Nadine
+    const [selectedDifficulty, setSelectedDifficulty] = useState(null)
 
     // Comment from Nadine: Fetch cybersecurity lessons from our backend API. If failed, it saves an error message
     useEffect(() => {
@@ -24,22 +32,184 @@ function Lessons() {
             .catch(() => setError("Could not load lessons."))
     }, [])
 
+    // Fetch the experience level of the logged-in user - Nadine
+    useEffect(() => {
+        fetch("http://localhost:5000/api/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("Could not retrieve user experience level.")
+                }
+                return response.json()
+            })
+            .then((data) => {
+                const experience = data.user?.experience
+
+                if (["Beginner", "Intermediate", "Advanced"].includes(experience)) {
+                    setUserExperience(experience)
+                } else {
+                    setUserExperience("Beginner")
+                }
+            })
+            .catch((error) => {
+                console.error("Experience level error:", error)
+                setError("Could not load your experience level. Please log in again.")
+            })
+            .finally(() => setExperienceLoading(false))
+    }, [])
+
+    // Filter lessons according to the user's experience level - Nadine
+    const allowedDifficulties = {
+        Beginner: ["Beginner"],
+        Intermediate: ["Beginner", "Intermediate"],
+        Advanced: ["Beginner", "Intermediate", "Advanced"]
+    }
+
+    const availableDifficulties = allowedDifficulties[userExperience] || ["Beginner"]
+
+    // Only show lessons belonging to the selected difficulty - Nadine
+    const filteredLessons = lessons.filter(
+        (lesson) => lesson.difficulty === selectedDifficulty
+    )
+
+    // Difficulty information - Nadine
+    const difficultyDescriptions = {
+        Beginner: "Learn the basics of cybersecurity and online safety.",
+        Intermediate: "Build your cybersecurity knowledge and skills.",
+        Advanced: "Challenge yourself with more advanced cybersecurity topics."
+    }
+
     return (
         <div className="bg-gray-100">
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
-                    <Header title="Lessons" search={true} searchLessons={searchLessons} setSearchLessons={setSearchLessons} />
+                    <Header
+                        title="Lessons"
+                        search={selectedDifficulty !== null}
+                        searchLessons={searchLessons}
+                        setSearchLessons={setSearchLessons}
+                    />
 
                     <main className="flex flex-col px-5 pb-5">
                         {/*Comment (Nadine): This will display cybersecurity lessons from the backend*/}
                         <section className="flex flex-col p-5 mb-20">
-                            <h3 className="text-indigo-500 text-4xl font-bold mb-5">Cybersecurity Lessons</h3>
-                            
+                            <h3 className="text-indigo-500 text-4xl font-bold mb-5">
+                                Cybersecurity Lessons
+                            </h3>
+
+                            {/* Display the user's experience level - Nadine */}
+                            <p className="text-gray-600 mb-4">
+                                Your experience level: <strong>{userExperience}</strong>
+                            </p>
+
                             {error && <p className="text-red-500">{error}</p>}
 
-                            {lessons.map((lesson) => (
-                                <LessonItem search={searchLessons} title={lesson.title} description={lesson.description} />
-                            ))}
+                            {experienceLoading ? (
+                                <p className="text-gray-500">Loading your lessons...</p>
+                            ) : (
+                                <>
+                                    {/* Difficulty selection screen, edited some section of the Challenges jsx to make sure users with certain levels have access to specific lessons when signing up - Nadine */}
+                                    {selectedDifficulty === null && (
+                                        <>
+                                            <h4 className="text-gray-800 text-xl font-semibold mb-4">
+                                                Choose your learning level
+                                            </h4>
+
+                                            <p className="text-gray-600 mb-5">
+                                                Select a difficulty level to view its lessons.
+                                                You can access levels up to your experience level.
+                                            </p>
+
+                                            <div className="flex flex-col gap-4">
+                                                {["Beginner", "Intermediate", "Advanced"].map((difficulty) => {
+                                                    const hasAccess = availableDifficulties.includes(difficulty)
+
+                                                    return (
+                                                        <button
+                                                            key={difficulty}
+                                                            type="button"
+                                                            disabled={!hasAccess}
+                                                            onClick={() => {
+                                                                setSelectedDifficulty(difficulty)
+                                                                setSearchLessons("")
+                                                            }}
+                                                            className={`w-full rounded-2xl border p-6 text-left transition ${
+                                                                hasAccess
+                                                                    ? "bg-white border-indigo-200 hover:border-indigo-500 hover:bg-indigo-50 cursor-pointer"
+                                                                    : "bg-gray-200 border-gray-300 cursor-not-allowed opacity-60"
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center justify-between gap-3">
+                                                                <h4 className="text-indigo-600 text-2xl font-bold">
+                                                                    {difficulty}
+                                                                </h4>
+
+                                                                <span className={`text-sm font-semibold ${
+                                                                    hasAccess
+                                                                        ? "text-green-600"
+                                                                        : "text-red-500"
+                                                                }`}>
+                                                                    {hasAccess ? "Available" : "Locked 🔒"}
+                                                                </span>
+                                                            </div>
+
+                                                            <p className="text-gray-600 mt-2">
+                                                                {difficultyDescriptions[difficulty]}
+                                                            </p>
+
+                                                            {hasAccess && (
+                                                                <p className="text-indigo-600 font-semibold mt-3">
+                                                                    View {difficulty} lessons →
+                                                                </p>
+                                                            )}
+                                                        </button>
+                                                    )
+                                                })}
+                                            </div>
+                                        </>
+                                    )}
+
+                                    {/* Display only the selected difficulty's lessons - Nadine */}
+                                    {selectedDifficulty !== null && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedDifficulty(null)
+                                                    setSearchLessons("")
+                                                }}
+                                                className="text-indigo-600 font-semibold hover:underline mb-5 text-left"
+                                            >
+                                                ← Back to learning levels
+                                            </button>
+
+                                            <h4 className="text-indigo-600 text-2xl font-bold mb-3">
+                                                {selectedDifficulty} Lessons
+                                            </h4>
+
+                                            <p className="text-gray-600 mb-5">
+                                                These lessons are for the {selectedDifficulty} difficulty level.
+                                            </p>
+
+                                            {filteredLessons.length === 0 && !error && (
+                                                <p className="text-gray-500">
+                                                    No {selectedDifficulty.toLowerCase()} lessons are currently available.
+                                                </p>
+                                            )}
+
+                                            {filteredLessons.map((lesson) => (
+                                                <LessonItem
+                                                    key={lesson.id}
+                                                    search={searchLessons}
+                                                    title={lesson.title}
+                                                    description={lesson.description}
+                                                />
+                                            ))}
+                                        </>
+                                    )}
+                                </>
+                            )}
                         </section>
                     </main>
 

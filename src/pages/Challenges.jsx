@@ -7,6 +7,8 @@ function GeneratedChallenge({ challenge }) {
   const [answer, setAnswer] = useState(null);
   const [submitted, setSubmitted] = useState(false);
 
+
+  //Edited some section of the Challenges jsx to make sure users with certain levels have access to specific challenges when signing up - Nadine
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -92,6 +94,9 @@ export default function Challenges() {
   const [userExperience, setUserExperience] = useState("");
   const [experienceLoading, setExperienceLoading] = useState(true);
 
+  // Selected challenge difficulty - Nadine
+  const [selectedDifficulty, setSelectedDifficulty] = useState(null);
+
   // Get the logged-in user's experience level
   useEffect(() => {
     async function loadUserExperience() {
@@ -170,13 +175,13 @@ export default function Challenges() {
   const userDifficulties =
     allowedDifficulties[userExperience] || ["Beginner"];
 
-  const filteredChallenges = challenges.filter((challenge) =>
-    userDifficulties.includes(challenge.difficulty)
+  // Only show questions belonging to the selected difficulty - Nadine
+  const filteredChallenges = challenges.filter(
+    (challenge) => challenge.difficulty === selectedDifficulty
   );
 
   const filteredGeneratedChallenges = generatedChallenges.filter(
-    (challenge) =>
-      userDifficulties.includes(challenge.difficulty)
+    (challenge) => challenge.difficulty === selectedDifficulty
   );
 
   // Submit answers for the original database challenges
@@ -210,6 +215,13 @@ export default function Challenges() {
     }
   }
 
+  // Difficulty information - Nadine
+  const difficultyDescriptions = {
+    Beginner: "Test your understanding of basic cybersecurity concepts.",
+    Intermediate: "Build on your knowledge with more challenging questions.",
+    Advanced: "Put your advanced cybersecurity knowledge to the test.",
+  };
+
   return (
     <main className="min-h-screen bg-gray-100 px-5 py-8">
       <div className="mx-auto max-w-3xl">
@@ -222,7 +234,7 @@ export default function Challenges() {
         </h1>
 
         <p className="mt-2 mb-6 text-gray-600">
-          Read each scenario, choose an answer, and test your cybersecurity knowledge.
+          Choose a difficulty level and test your cybersecurity knowledge.
         </p>
 
         {/* Display the user's experience level */}
@@ -232,7 +244,7 @@ export default function Challenges() {
               Your learning level: {userExperience}
             </p>
             <p className="mt-1 text-sm text-indigo-700">
-              Your challenges are selected based on your experience level.
+              You can access challenges up to your experience level.
             </p>
           </div>
         )}
@@ -243,126 +255,195 @@ export default function Challenges() {
 
         {error && <p className="mb-4 text-red-600">{error}</p>}
 
-        {!loading &&
-          !experienceLoading &&
-          !error &&
-          filteredChallenges.length === 0 && (
-            <p className="mb-6 text-gray-600">
-              No challenges are currently available for your experience level.
-            </p>
-          )}
+        {!loading && !experienceLoading && !error && (
+          <>
+            {/* Difficulty selection screen - Nadine */}
+            {selectedDifficulty === null && (
+              <>
+                <h2 className="mb-4 text-xl font-semibold text-gray-800">
+                  Choose your challenge level
+                </h2>
 
-        {/* Original challenges from your database */}
-        <div className="space-y-6">
-          {filteredChallenges.map((challenge) => {
-            const result = results[challenge.id];
+                <div className="flex flex-col gap-4">
+                  {["Beginner", "Intermediate", "Advanced"].map(
+                    (difficulty) => {
+                      const hasAccess =
+                        userDifficulties.includes(difficulty);
 
-            return (
-              <section
-                key={challenge.id}
-                className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl font-bold">{challenge.title}</h2>
-                  <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm text-indigo-700">
-                    {challenge.topic} · {challenge.difficulty}
-                  </span>
+                      return (
+                        <button
+                          key={difficulty}
+                          type="button"
+                          disabled={!hasAccess}
+                          onClick={() => setSelectedDifficulty(difficulty)}
+                          className={`w-full rounded-2xl border p-6 text-left transition ${
+                            hasAccess
+                              ? "bg-white border-indigo-200 hover:border-indigo-500 hover:bg-indigo-50 cursor-pointer"
+                              : "bg-gray-200 border-gray-300 cursor-not-allowed opacity-60"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <h3 className="text-indigo-600 text-2xl font-bold">
+                              {difficulty}
+                            </h3>
+
+                            <span
+                              className={`text-sm font-semibold ${
+                                hasAccess
+                                  ? "text-green-600"
+                                  : "text-red-500"
+                              }`}
+                            >
+                              {hasAccess ? "Available" : "Locked 🔒"}
+                            </span>
+                          </div>
+
+                          <p className="text-gray-600 mt-2">
+                            {difficultyDescriptions[difficulty]}
+                          </p>
+
+                          {hasAccess && (
+                            <p className="text-indigo-600 font-semibold mt-3">
+                              View {difficulty} questions →
+                            </p>
+                          )}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Display only the selected difficulty's questions - Nadine */}
+            {selectedDifficulty !== null && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDifficulty(null)}
+                  className="text-indigo-600 font-semibold hover:underline mb-5"
+                >
+                  ← Back to challenge levels
+                </button>
+
+                <h2 className="text-2xl font-bold text-indigo-700 mb-3">
+                  {selectedDifficulty} Questions
+                </h2>
+
+                <p className="text-gray-600 mb-6">
+                  These questions are for the {selectedDifficulty.toLowerCase()} level only.
+                </p>
+
+                {/* Original challenges from your database */}
+                <div className="space-y-6">
+                  {filteredChallenges.map((challenge) => {
+                    const result = results[challenge.id];
+
+                    return (
+                      <section
+                        key={challenge.id}
+                        className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-xl font-bold">
+                            {challenge.title}
+                          </h3>
+                          <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm text-indigo-700">
+                            {challenge.topic} · {challenge.difficulty}
+                          </span>
+                        </div>
+
+                        <p className="mt-4 text-gray-700">
+                          {challenge.scenario}
+                        </p>
+                        <h4 className="mt-4 font-semibold">
+                          {challenge.question}
+                        </h4>
+
+                        <div className="mt-3 space-y-2">
+                          {challenge.options.map((option, index) => (
+                            <label
+                              key={index}
+                              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                                Number(answers[challenge.id]) === index
+                                  ? "border-indigo-500 bg-indigo-50"
+                                  : "border-gray-200"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`challenge-${challenge.id}`}
+                                value={index}
+                                checked={
+                                  Number(answers[challenge.id]) === index
+                                }
+                                disabled={Boolean(result)}
+                                onChange={(event) =>
+                                  setAnswers((previous) => ({
+                                    ...previous,
+                                    [challenge.id]: event.target.value,
+                                  }))
+                                }
+                                className="mt-1"
+                              />
+                              <span>{option}</span>
+                            </label>
+                          ))}
+                        </div>
+
+                        {!result ? (
+                          <button
+                            onClick={() => submitAnswer(challenge)}
+                            disabled={answers[challenge.id] === undefined}
+                            className="mt-4 rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Submit Answer
+                          </button>
+                        ) : (
+                          <div
+                            className={`mt-4 rounded-lg p-4 ${
+                              result.correct
+                                ? "bg-green-50 text-green-800"
+                                : "bg-red-50 text-red-800"
+                            }`}
+                          >
+                            <strong>
+                              {result.correct ? "Correct!" : "Not quite!"}
+                            </strong>
+                            <p className="mt-1">{result.explanation}</p>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
                 </div>
 
-                <p className="mt-4 text-gray-700">{challenge.scenario}</p>
-                <h3 className="mt-4 font-semibold">{challenge.question}</h3>
-
-                <div className="mt-3 space-y-2">
-                  {challenge.options.map((option, index) => (
-                    <label
-                      key={index}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
-                        Number(answers[challenge.id]) === index
-                          ? "border-indigo-500 bg-indigo-50"
-                          : "border-gray-200"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={`challenge-${challenge.id}`}
-                        value={index}
-                        checked={Number(answers[challenge.id]) === index}
-                        disabled={Boolean(result)}
-                        onChange={(event) =>
-                          setAnswers((previous) => ({
-                            ...previous,
-                            [challenge.id]: event.target.value,
-                          }))
-                        }
-                        className="mt-1"
-                      />
-                      <span>{option}</span>
-                    </label>
+                {/* New API-generated challenges */}
+                <section className="mt-8 space-y-6">
+                  {filteredGeneratedChallenges.map((challenge) => (
+                    <GeneratedChallenge
+                      key={challenge.id}
+                      challenge={challenge}
+                    />
                   ))}
-                </div>
+                </section>
 
-                {!result ? (
-                  <button
-                    onClick={() => submitAnswer(challenge)}
-                    disabled={answers[challenge.id] === undefined}
-                    className="mt-4 rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Submit Answer
-                  </button>
-                ) : (
-                  <div
-                    className={`mt-4 rounded-lg p-4 ${
-                      result.correct
-                        ? "bg-green-50 text-green-800"
-                        : "bg-red-50 text-red-800"
-                    }`}
-                  >
-                    <strong>
-                      {result.correct ? "Correct!" : "Not quite!"}
-                    </strong>
-                    <p className="mt-1">{result.explanation}</p>
-                  </div>
+                {filteredChallenges.length === 0 &&
+                  filteredGeneratedChallenges.length === 0 && (
+                    <p className="mt-6 text-gray-600">
+                      No {selectedDifficulty.toLowerCase()} questions are currently available.
+                    </p>
+                  )}
+
+                {intelError && (
+                  <p className="mt-6 text-red-600">
+                    {intelError} Make sure your backend is running.
+                  </p>
                 )}
-              </section>
-            );
-          })}
-        </div>
-
-        {/* New API-generated challenges */}
-        <section className="mt-10 space-y-6">
-          <h2 className="text-2xl font-bold text-gray-900">
-            Real-World Threat Challenges
-          </h2>
-
-          {intelError && (
-            <p className="text-red-600">
-              {intelError} Make sure your backend is running.
-            </p>
-          )}
-
-          {!intelError &&
-            !experienceLoading &&
-            !loading &&
-            filteredGeneratedChallenges.length === 0 && (
-              <p className="text-gray-600">
-                No real-world threat challenges are currently available for your level.
-              </p>
+              </>
             )}
-
-          {!intelError &&
-            generatedChallenges.length === 0 && (
-              <p className="text-gray-600">
-                Loading real-world threat challenges...
-              </p>
-            )}
-
-          {filteredGeneratedChallenges.map((challenge) => (
-            <GeneratedChallenge
-              key={challenge.id}
-              challenge={challenge}
-            />
-          ))}
-        </section>
+          </>
+        )}
       </div>
     </main>
   );
