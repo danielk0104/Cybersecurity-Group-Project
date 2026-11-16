@@ -406,12 +406,11 @@ app.get("/api/challenges/generated", async (req, res) => {
 });
 
 
+
   // REGISTER NEW USER
 
 app.post("/api/register", async (req, res) => {
-
     try {
-
         const { email, password, experience } = req.body;
 
         if (
@@ -420,27 +419,21 @@ app.post("/api/register", async (req, res) => {
             !email.trim() ||
             !password
         ) {
-
             return res.status(400).json({
                 error: "Email and password are required."
             });
-
         }
 
         const normalisedEmail = email.trim().toLowerCase();
 
         // Check basic email format
-
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalisedEmail)) {
-
             return res.status(400).json({
                 error: "Please enter a valid email address."
             });
-
         }
 
         // Check password requirements
-
         const passwordValid =
             password.length >= 8 &&
             password.length <= 72 &&
@@ -450,11 +443,27 @@ app.post("/api/register", async (req, res) => {
             /[^A-Za-z0-9]/.test(password);
 
         if (!passwordValid) {
-
             return res.status(400).json({
                 error: "Password must be 8–72 characters and include an uppercase letter, lowercase letter, number and special character."
             });
+        }
 
+        // Check that the selected experience level is valid - Nadine
+        const allowedExperienceLevels = [
+            "Beginner",
+            "Intermediate",
+            "Advanced"
+        ];
+
+        const userExperience = experience || "Beginner";
+
+        if (
+            typeof userExperience !== "string" ||
+            !allowedExperienceLevels.includes(userExperience)
+        ) {
+            return res.status(400).json({
+                error: "Please select a valid experience level."
+            });
         }
 
         const existingUser = db.prepare(
@@ -462,11 +471,9 @@ app.post("/api/register", async (req, res) => {
         ).get(normalisedEmail);
 
         if (existingUser) {
-
             return res.status(409).json({
                 error: "An account with this email already exists."
             });
-
         }
 
         const passwordHash = await bcrypt.hash(password, 12);
@@ -477,34 +484,29 @@ app.post("/api/register", async (req, res) => {
         `).run(
             normalisedEmail,
             passwordHash,
-            experience || null
+            userExperience
         );
 
         createSession(result.lastInsertRowid, res);
 
         res.status(201).json({
-
             message: "Account created successfully!",
-
             user: {
                 id: result.lastInsertRowid,
                 email: normalisedEmail,
-                experience: experience || null
+                experience: userExperience
             }
-
         });
 
     } catch (error) {
-
         console.error("Registration error:", error);
 
         res.status(500).json({
             error: "Could not create account."
         });
-
     }
-
 });
+
 
 // LOGIN EXISTING USER
 

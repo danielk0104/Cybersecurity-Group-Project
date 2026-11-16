@@ -89,16 +89,44 @@ function CreateAccount() {
                                     setPass={setPass}
                                 />
 
-                                                            <p className="text-sm text-gray-600 px-5">
-                                Your password must contain:
-                            </p>
-                            <ul className="text-sm text-gray-600 px-8 list-disc">
-                                <li>At least 8 characters</li>
-                                <li>One uppercase letter</li>
-                                <li>One lowercase letter</li>
-                                <li>One number</li>
-                                <li>One special character (!, @, #, etc.)</li>
-                            </ul>
+                                {/* Experience level selection added - Nadine */}
+                                <div className="flex flex-col px-5 mt-5">
+                                    <label
+                                        htmlFor="experience"
+                                        className="text-sm font-semibold text-gray-700 mb-2"
+                                    >
+                                        What is your cybersecurity experience level?
+                                    </label>
+
+                                    <select
+                                        id="experience"
+                                        value={experience}
+                                        onChange={(e) => setExperience(e.target.value)}
+                                        className="border border-gray-300 rounded-lg p-3 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                        required
+                                    >
+                                        <option value="Beginner">
+                                            Beginner - I am new to cybersecurity
+                                        </option>
+                                        <option value="Intermediate">
+                                            Intermediate - I understand the basics
+                                        </option>
+                                        <option value="Advanced">
+                                            Advanced - I have strong cybersecurity knowledge
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <p className="text-sm text-gray-600 px-5 mt-5">
+                                    Your password must contain:
+                                </p>
+                                <ul className="text-sm text-gray-600 px-8 list-disc">
+                                    <li>At least 8 characters</li>
+                                    <li>One uppercase letter</li>
+                                    <li>One lowercase letter</li>
+                                    <li>One number</li>
+                                    <li>One special character (!, @, #, etc.)</li>
+                                </ul>
 
                                 {/* Extra form details (email, password) added above - Nadine 
                                 Also altered the continue button below a little*/}
