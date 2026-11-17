@@ -1,4 +1,3 @@
-
 import Header from "../components/Header"
 import Menu from "../components/Menu"
 import LessonItem from "./LessonItem"
@@ -91,7 +90,7 @@ function Lessons() {
                         setSearchLessons={setSearchLessons}
                     />
 
-                    <main className="flex flex-col px-5 pb-5">
+                    <main className="flex flex-col">
                         {/*Comment (Nadine): This will display cybersecurity lessons from the backend*/}
                         <section className="flex flex-col p-5 mb-20">
                             <h3 className="text-indigo-500 text-4xl font-bold mb-5">
@@ -179,9 +178,12 @@ function Lessons() {
                                                     setSelectedDifficulty(null)
                                                     setSearchLessons("")
                                                 }}
-                                                className="text-indigo-600 font-semibold hover:underline mb-5 text-left"
+                                                className="flex flex-row items-center font-semibold mb-5 text-left"
                                             >
-                                                ← Back to learning levels
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-10 mr-3">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                                                </svg>
+                                                Back to learning levels
                                             </button>
 
                                             <h4 className="text-indigo-600 text-2xl font-bold mb-3">

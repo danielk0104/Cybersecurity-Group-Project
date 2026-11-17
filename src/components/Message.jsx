@@ -3,18 +3,17 @@ import { useState } from "react"
 // [Daniel] Sets a random message to display when the page is loaded
 function Message() {
     const messages = [
-        "Learn to stay safe online",
-        "Is this email legit?",
-        "Reply quickly",
-        "Do not redeem",
-        "No, you did not win a prize",
-        "Credible"
+        "Your journey continues...",
+        "Keep going!",
+        "You're making progress...",
+        "Welcome back",
+        "Nice to see you again"
     ]
 
     const display = useState(() => messages[Math.floor(Math.random() * messages.length)])
 
     return (
-        <p><i>{display}</i></p>
+        <p className="text-gray-500">{display}</p>
     )
 }
 

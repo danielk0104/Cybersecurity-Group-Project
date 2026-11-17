@@ -1,4 +1,3 @@
-import Message from "../components/Message"
 import { Link } from "react-router-dom"
 import logo from "../assets/CyberQuest Logo Transparent.png" //Logo for the app - Nadine
 
@@ -17,9 +16,6 @@ function Login() {
                         />
                     </header>
                     <main className="flex flex-col items-center justify-center">
-                        <section>
-                            <Message />
-                        </section>
                         <section className="flex flex-col items-center justify-center mt-100">
                             <Link className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" to="/create_account">Get Started</Link>
                             <Link className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold" to="/login">Login</Link>
