@@ -128,13 +128,31 @@ if (challengeCount === 0) {
 db.exec(`
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT,
         email TEXT UNIQUE NOT NULL,
         password TEXT NOT NULL,
         experience TEXT,
+        xp INTEGER NOT NULL DEFAULT 0,
         createdAt TEXT DEFAULT CURRENT_TIMESTAMP
     )
 `);
 
+// Add username and XP columns to existing user databases if they do not exist
+const userColumns = db.prepare("PRAGMA table_info(users)").all();
+
+if (!userColumns.some((column) => column.name === "username")) {
+    db.exec("ALTER TABLE users ADD COLUMN username TEXT");
+}
+
+if (!userColumns.some((column) => column.name === "xp")) {
+    db.exec("ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0");
+}
+
+// Ensure usernames are unique, ignoring differences in capitalisation
+db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username
+    ON users(username COLLATE NOCASE)
+`);
 
 // Table to store password reset tokens - Nadine
 db.exec(`
@@ -155,6 +173,33 @@ db.exec(`
     ON password_reset_tokens(tokenHash)
 `);
 
+// Table to track each user's lesson and challenge progress - Nadine
+db.exec(`
+    CREATE TABLE IF NOT EXISTS user_progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        difficulty TEXT NOT NULL,
+        lessonCompleted INTEGER DEFAULT 0,
+        challengeCompleted INTEGER DEFAULT 0,
+        updatedAt TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(userId, difficulty),
+        FOREIGN KEY (userId) REFERENCES users(id)
+    )
+`);
+
+// This is to track which challenges each user has answered correctly - Nadine
+db.exec(`
+    CREATE TABLE IF NOT EXISTS user_challenge_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        challengeId TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        isCorrect INTEGER DEFAULT 0,
+        updatedAt TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(userId, challengeId),
+        FOREIGN KEY (userId) REFERENCES users(id)
+    )
+`);
 
 console.log("CyberQuest database is ready!");
 

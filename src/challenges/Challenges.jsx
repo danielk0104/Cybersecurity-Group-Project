@@ -88,6 +88,8 @@ export default function Challenges() {
   const [challenges, setChallenges] = useState([]);
   const [answers, setAnswers] = useState({});
   const [results, setResults] = useState({});
+  // Update: Stores the user's question progress for each difficulty level - Nadine
+  const [difficultyProgress, setDifficultyProgress] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [generatedChallenges, setGeneratedChallenges] = useState([]);
@@ -196,6 +198,7 @@ export default function Challenges() {
         `http://localhost:5000/api/challenges/${challenge.id}/answer`,
         {
           method: "POST",
+          credentials: "include", //for the backend to save progress on the correct user account - Nadine
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             answerIndex: Number(answers[challenge.id]),
@@ -213,6 +216,17 @@ export default function Challenges() {
         ...previous,
         [challenge.id]: result,
       }));
+
+       // This will update the user's progress for specific difficulty level
+      setDifficultyProgress((previous) => ({
+        ...previous,
+        [challenge.difficulty]: {
+          correctQuestions: result.correctQuestions,
+          totalQuestions: result.totalQuestions,
+          difficultyComplete: result.difficultyComplete,
+        },
+      }));
+
     } catch (err) {
       setError(err.message);
     }
@@ -344,6 +358,24 @@ export default function Challenges() {
                       <p className="text-gray-600 mb-6">
                         These questions are for the {selectedDifficulty.toLowerCase()} level only.
                       </p>
+
+                      {/* Display question completion progress */}
+                      {difficultyProgress[selectedDifficulty] && (
+                        <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                          <p className="font-semibold text-indigo-800">
+                            Questions completed:{" "}
+                            {difficultyProgress[selectedDifficulty].correctQuestions} /{" "}
+                            {difficultyProgress[selectedDifficulty].totalQuestions}
+                          </p>
+
+                          {difficultyProgress[selectedDifficulty].difficultyComplete && (
+                            <p className="mt-2 font-semibold text-green-700">
+                              Congratulations! You have completed all questions at this difficulty!
+                            </p>
+                          )}
+                        </div>
+                      )}
+
                       {/* Interactive cybersecurity scenarios */}
                       <div className="mb-8">
                         <InteractiveScenario difficulty={selectedDifficulty} />
@@ -392,7 +424,7 @@ export default function Challenges() {
                                       checked={
                                         Number(answers[challenge.id]) === index
                                       }
-                                      disabled={Boolean(result)}
+                                      disabled={Boolean(result?.correct)}
                                       onChange={(event) =>
                                         setAnswers((previous) => ({
                                           ...previous,
@@ -406,24 +438,18 @@ export default function Challenges() {
                                 ))}
                               </div>
 
-                              {!result ? (
+                              {!result || !result.correct ? (
                                 <button
                                   onClick={() => submitAnswer(challenge)}
                                   disabled={answers[challenge.id] === undefined}
                                   className="mt-4 rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                  Submit Answer
+                                  {result && !result.correct ? "Try Again" : "Submit Answer"}
                                 </button>
                               ) : (
-                                <div
-                                  className={`mt-4 rounded-lg p-4 ${
-                                    result.correct
-                                      ? "bg-green-50 text-green-800"
-                                      : "bg-red-50 text-red-800"
-                                  }`}
-                                >
+                                <div className= "mt-4 rounded-lg bg-green-50 p-4 text-green-800">
                                   <strong>
-                                    {result.correct ? "Correct!" : "Not quite!"}
+                                    Correct!
                                   </strong>
                                   <p className="mt-1">{result.explanation}</p>
                                 </div>

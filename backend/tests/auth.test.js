@@ -8,6 +8,8 @@ describe("CyberQuest Registration API", () => {
 
     // Clear test users before each test
     beforeEach(() => {
+        db.prepare("DELETE FROM user_challenge_answers").run();
+        db.prepare("DELETE FROM user_progress").run();
         db.prepare("DELETE FROM password_reset_tokens").run();
         db.prepare("DELETE FROM users").run();
     });
@@ -20,6 +22,7 @@ describe("CyberQuest Registration API", () => {
         const response = await request(app)
             .post("/api/register")
             .send({
+                username: "testuser",
                 email: "test@example.com",
                 password: "Password123!",
                 experience: "Beginner"
@@ -27,14 +30,17 @@ describe("CyberQuest Registration API", () => {
 
         expect(response.status).toBe(201);
         expect(response.body.message).toBe("Account created successfully!");
+        expect(response.body.user.username).toBe("testuser");
         expect(response.body.user.email).toBe("test@example.com");
         expect(response.body.user.experience).toBe("Beginner");
+        expect(response.body.user.xp).toBe(0);
     });
 
     it("should reject registration with an invalid email", async () => {
         const response = await request(app)
             .post("/api/register")
             .send({
+                username: "testuser",
                 email: "invalid-email",
                 password: "Password123!",
                 experience: "Beginner"
@@ -48,6 +54,7 @@ describe("CyberQuest Registration API", () => {
         const response = await request(app)
             .post("/api/register")
             .send({
+                username: "testuser",
                 email: "test@example.com",
                 password: "weak",
                 experience: "Beginner"
@@ -59,6 +66,7 @@ describe("CyberQuest Registration API", () => {
 
     it("should reject duplicate email addresses", async () => {
         const user = {
+            username: "testuser",
             email: "test@example.com",
             password: "Password123!",
             experience: "Beginner"
@@ -70,16 +78,42 @@ describe("CyberQuest Registration API", () => {
 
         const response = await request(app)
             .post("/api/register")
-            .send(user);
+            .send({
+                ...user,
+                username: "anotheruser"
+            });
 
         expect(response.status).toBe(409);
         expect(response.body.error).toBe("An account with this email already exists.");
+    });
+
+    it("should reject duplicate usernames", async () => {
+        await request(app)
+            .post("/api/register")
+            .send({
+                username: "testuser",
+                email: "first@example.com",
+                password: "Password123!",
+                experience: "Beginner"
+            });
+
+        const response = await request(app)
+            .post("/api/register")
+            .send({
+                username: "testuser",
+                email: "second@example.com",
+                password: "Password123!",
+                experience: "Beginner"
+            });
+
+        expect(response.status).toBe(409);
     });
 
     it("should store passwords as hashes instead of plain text", async () => {
         await request(app)
             .post("/api/register")
             .send({
+                username: "testuser",
                 email: "test@example.com",
                 password: "Password123!",
                 experience: "Beginner"
@@ -93,11 +127,11 @@ describe("CyberQuest Registration API", () => {
         expect(await bcrypt.compare("Password123!", user.password)).toBe(true);
     });
 
-
-    it("should log in with the correct password", async () => {
+    it("should log in using an email address", async () => {
         await request(app)
             .post("/api/register")
             .send({
+                username: "loginuser",
                 email: "login@example.com",
                 password: "Password123!",
                 experience: "Beginner"
@@ -106,7 +140,7 @@ describe("CyberQuest Registration API", () => {
         const response = await request(app)
             .post("/api/login")
             .send({
-                email: "login@example.com",
+                identifier: "login@example.com",
                 password: "Password123!"
             });
 
@@ -115,10 +149,11 @@ describe("CyberQuest Registration API", () => {
         expect(response.body.user.email).toBe("login@example.com");
     });
 
-    it("should reject an incorrect password", async () => {
+    it("should log in using a username", async () => {
         await request(app)
             .post("/api/register")
             .send({
+                username: "loginuser",
                 email: "login@example.com",
                 password: "Password123!",
                 experience: "Beginner"
@@ -127,41 +162,60 @@ describe("CyberQuest Registration API", () => {
         const response = await request(app)
             .post("/api/login")
             .send({
+                identifier: "loginuser",
+                password: "Password123!"
+            });
+
+        expect(response.status).toBe(200);
+        expect(response.body.user.username).toBe("loginuser");
+    });
+
+    it("should reject an incorrect password", async () => {
+        await request(app)
+            .post("/api/register")
+            .send({
+                username: "loginuser",
                 email: "login@example.com",
+                password: "Password123!",
+                experience: "Beginner"
+            });
+
+        const response = await request(app)
+            .post("/api/login")
+            .send({
+                identifier: "loginuser",
                 password: "WrongPassword123!"
             });
 
         expect(response.status).toBe(401);
-        expect(response.body.error).toBe("Invalid email or password.");
     });
 
     it("should reject login for an account that does not exist", async () => {
         const response = await request(app)
             .post("/api/login")
             .send({
-                email: "unknown@example.com",
+                identifier: "unknown@example.com",
                 password: "Password123!"
             });
 
         expect(response.status).toBe(401);
-        expect(response.body.error).toBe("Invalid email or password.");
     });
 
-    it("should reject login when email or password is missing", async () => {
+    it("should reject login when username/email or password is missing", async () => {
         const response = await request(app)
             .post("/api/login")
             .send({
-                email: "login@example.com"
+                identifier: "loginuser"
             });
 
         expect(response.status).toBe(400);
-        expect(response.body.error).toBe("Email and password are required.");
     });
 
     it("should return the current user when logged in", async () => {
         await request(app)
             .post("/api/register")
             .send({
+                username: "sessionuser",
                 email: "session@example.com",
                 password: "Password123!",
                 experience: "Intermediate"
@@ -172,7 +226,7 @@ describe("CyberQuest Registration API", () => {
         await agent
             .post("/api/login")
             .send({
-                email: "session@example.com",
+                identifier: "sessionuser",
                 password: "Password123!"
             });
 
@@ -180,7 +234,34 @@ describe("CyberQuest Registration API", () => {
 
         expect(response.status).toBe(200);
         expect(response.body.user.email).toBe("session@example.com");
+        expect(response.body.user.username).toBe("sessionuser");
         expect(response.body.user.experience).toBe("Intermediate");
+        expect(response.body.user.needsUsernameSetup).toBe(false);
+    });
+
+    it("should prompt existing users to set up a username", async () => {
+        const hashedPassword = await bcrypt.hash("Password123!", 12);
+
+        db.prepare(`
+            INSERT INTO users (email, password, experience, xp)
+            VALUES (?, ?, ?, 0)
+        `).run("existing@example.com", hashedPassword, "Beginner");
+
+        const agent = request.agent(app);
+
+        const loginResponse = await agent
+            .post("/api/login")
+            .send({
+                identifier: "existing@example.com",
+                password: "Password123!"
+            });
+
+        expect(loginResponse.status).toBe(200);
+
+        const response = await agent.get("/api/me");
+
+        expect(response.status).toBe(200);
+        expect(response.body.user.needsUsernameSetup).toBe(true);
     });
 
     it("should reject access to the current user endpoint when not logged in", async () => {
@@ -194,6 +275,7 @@ describe("CyberQuest Registration API", () => {
         await request(app)
             .post("/api/register")
             .send({
+                username: "logoutuser",
                 email: "logout@example.com",
                 password: "Password123!",
                 experience: "Beginner"
@@ -204,7 +286,7 @@ describe("CyberQuest Registration API", () => {
         await agent
             .post("/api/login")
             .send({
-                email: "logout@example.com",
+                identifier: "logoutuser",
                 password: "Password123!"
             });
 

@@ -1,16 +1,10 @@
-
 const express = require("express");
-
 const cors = require("cors");
-
 const bcrypt = require("bcrypt");
-
 const cookieParser = require("cookie-parser");
-
 const db = require("./database");
 
 const app = express();
-
 const PORT = 5000;
 
 //Creates HTTP-only session cookies, temporary sessions, cleared when backend restarts
@@ -21,7 +15,6 @@ app.use(cors({
 }));
 
 app.use(express.json());
-
 app.use(cookieParser());
 
 const crypto = require("crypto");
@@ -31,7 +24,6 @@ const crypto = require("crypto");
 const sessions = new Map();
 
 function createSession(userId, res) {
-
     const token = crypto.randomBytes(32).toString("hex");
 
     sessions.set(token, {
@@ -49,7 +41,6 @@ function createSession(userId, res) {
 }
 
 function getSession(req) {
-
     const cookies = (req.headers.cookie || "").split(";");
 
     const sessionCookie = cookies
@@ -59,7 +50,6 @@ function getSession(req) {
     if (!sessionCookie) return null;
 
     const token = sessionCookie.split("=")[1];
-
     const session = sessions.get(token);
 
     if (!session || session.expires < Date.now()) {
@@ -70,9 +60,7 @@ function getSession(req) {
     return session;
 }
 
-
 const lessons = [
-
     {
         id: 1,
         title: "Phishing",
@@ -80,7 +68,6 @@ const lessons = [
         description:
             "Learn how to identify suspicious emails, links and messages."
     },
-
     {
         id: 2,
         title: "Password Security",
@@ -88,7 +75,6 @@ const lessons = [
         description:
             "Learn how to create strong passwords and use multi-factor authentication."
     },
-
     {
         id: 3,
         title: "Malware",
@@ -96,32 +82,25 @@ const lessons = [
         description:
             "Understand malicious software and how to protect your devices."
     }
-
 ];
 
 // Our first API endpoint
 
 app.get("/api/health", (req, res) => {
-
     res.json({
         status: "success",
         message: "Cybersecurity API is running!"
     });
-
 });
 
 app.get("/api/lessons", (req, res) => {
-
     res.json(lessons);
-
 });
 
 // Get all challenges without revealing the answers
 
 app.get("/api/challenges", (req, res) => {
-
     try {
-
         const challenges = db.prepare(`
             SELECT id, title, scenario, question, options, difficulty, topic
             FROM challenges
@@ -134,73 +113,151 @@ app.get("/api/challenges", (req, res) => {
         })));
 
     } catch (error) {
-
         console.error(error);
 
         res.status(500).json({
             error: "Could not load challenges"
         });
-
     }
-
 });
 
-// Check a submitted answer
+// Update: This checks the submitted answer and tracks the user's progress - Nadine
 
 app.post("/api/challenges/:id/answer", (req, res) => {
+    try {
+        // This checks that the user is logged in
 
-    const id = Number(req.params.id);
+        const session = getSession(req);
 
-    const { answerIndex } = req.body;
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to answer questions."
+            });
+        }
 
-    if (
-        !Number.isInteger(id) ||
-        id < 1 ||
-        !Number.isInteger(answerIndex) ||
-        answerIndex < 0
-    ) {
+        const id = Number(req.params.id);
+        const { answerIndex } = req.body;
 
-        return res.status(400).json({
-            error: "Invalid challenge ID or answer"
+        if (
+            !Number.isInteger(id) ||
+            id < 1 ||
+            !Number.isInteger(answerIndex) ||
+            answerIndex < 0
+        ) {
+            return res.status(400).json({
+                error: "Invalid question ID or answer."
+            });
+        }
+
+        // Finds the question
+
+        const question = db.prepare(`
+            SELECT id, correctAnswer, explanation, options, difficulty
+            FROM challenges
+            WHERE id = ?
+        `).get(id);
+
+        if (!question) {
+            return res.status(404).json({
+                error: "Question not found."
+            });
+        }
+
+        const options = JSON.parse(question.options);
+
+        if (answerIndex >= options.length) {
+            return res.status(400).json({
+                error: "Answer option does not exist."
+            });
+        }
+
+        const isCorrect = answerIndex === question.correctAnswer;
+
+        // Save the user's answer.
+        // Once a question is answered correctly, it stays completed.
+
+        db.prepare(`
+            INSERT INTO user_challenge_answers
+            (userId, challengeId, difficulty, isCorrect)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(userId, challengeId)
+            DO UPDATE SET
+                isCorrect = MAX(
+                    user_challenge_answers.isCorrect,
+                    excluded.isCorrect
+                ),
+                updatedAt = CURRENT_TIMESTAMP
+        `).run(
+            session.userId,
+            String(question.id),
+            question.difficulty,
+            isCorrect ? 1 : 0
+        );
+
+        // Count all questions at this difficulty
+
+        const totalQuestions = db.prepare(`
+            SELECT COUNT(*) AS total
+            FROM challenges
+            WHERE difficulty = ?
+        `).get(question.difficulty).total;
+
+        // This will count how many questions the user has answered correctly
+
+        const correctQuestions = db.prepare(`
+            SELECT COUNT(*) AS total
+            FROM user_challenge_answers
+            WHERE userId = ?
+            AND difficulty = ?
+            AND isCorrect = 1
+        `).get(
+            session.userId,
+            question.difficulty
+        ).total;
+
+        // Complete this difficulty when every question has been answered correctly
+
+        const difficultyComplete =
+            totalQuestions > 0 &&
+            correctQuestions === totalQuestions;
+
+        if (difficultyComplete) {
+            db.prepare(`
+                INSERT INTO user_progress
+                (userId, difficulty, challengeCompleted)
+                VALUES (?, ?, 1)
+                ON CONFLICT(userId, difficulty)
+                DO UPDATE SET
+                    challengeCompleted = 1,
+                    updatedAt = CURRENT_TIMESTAMP
+            `).run(
+                session.userId,
+                question.difficulty
+            );
+        }
+
+        res.json({
+            correct: isCorrect,
+            explanation: question.explanation,
+            difficulty: question.difficulty,
+            correctQuestions,
+            totalQuestions,
+            difficultyComplete
         });
 
-    }
+    } catch (error) {
+        console.error("Question answer error:", error);
 
-    const challenge = db.prepare(`
-        SELECT correctAnswer, explanation, options
-        FROM challenges
-        WHERE id = ?
-    `).get(id);
-
-    if (!challenge) {
-
-        return res.status(404).json({
-            error: "Challenge not found"
+        res.status(500).json({
+            error: "Could not check your answer."
         });
-
     }
-
-    if (answerIndex >= JSON.parse(challenge.options).length) {
-
-        return res.status(400).json({
-            error: "Answer option does not exist"
-        });
-
-    }
-
-    res.json({
-        correct: answerIndex === challenge.correctAnswer,
-        explanation: challenge.explanation
-    });
-
 });
 
 // MITRE ATT&CK techniques - Nadine
 
 app.get("/api/attack/techniques", async (req, res) => {
-
     try {
-
         const response = await fetch(
             "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
         );
@@ -220,43 +277,33 @@ app.get("/api/attack/techniques", async (req, res) => {
             )
             .slice(0, Math.min(Number(req.query.limit) || 5, 10))
             .map((item) => ({
-
                 name: item.name,
-
                 description: item.description || "No description available.",
-
                 id:
                     item.external_references?.find(
                         (ref) => ref.source_name === "mitre-attack"
                     )?.external_id || "N/A",
-
                 url:
                     item.external_references?.find(
                         (ref) => ref.source_name === "mitre-attack"
                     )?.url || "https://attack.mitre.org/"
-
             }));
 
         res.json(techniques);
 
     } catch (error) {
-
         console.error("MITRE API error:", error.message);
 
         res.status(502).json({
             error: "Could not load MITRE ATT&CK data."
         });
-
     }
-
 });
 
 // Recent vulnerabilities from the NIST NVD - Nadine
 
 app.get("/api/external/vulnerabilities", async (req, res) => {
-
     try {
-
         const response = await fetch(
             "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=10"
         );
@@ -268,7 +315,6 @@ app.get("/api/external/vulnerabilities", async (req, res) => {
         const data = await response.json();
 
         const vulnerabilities = (data.vulnerabilities || []).map((entry) => {
-
             const cve = entry.cve;
 
             const description =
@@ -276,38 +322,26 @@ app.get("/api/external/vulnerabilities", async (req, res) => {
                 "No description available.";
 
             return {
-
                 id: cve.id,
-
                 description,
-
                 published: cve.published,
-
                 url: `https://nvd.nist.gov/vuln/detail/${cve.id}`
-
             };
-
         });
 
         res.json(vulnerabilities);
 
     } catch (error) {
-
         console.error("NVD API error:", error.message);
 
         res.status(502).json({
             error: "Could not load NIST vulnerability data. Please try again."
         });
-
     }
-
 });
 
-
 app.get("/api/challenges/generated", async (req, res) => {
-
     try {
-
         const response = await fetch(
             "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
         );
@@ -332,108 +366,91 @@ app.get("/api/challenges/generated", async (req, res) => {
             .slice(0, 10);
 
         const questions = techniques.slice(0, 5).map((technique, index) => {
-
             const ref = technique.external_references.find(
                 (item) => item.source_name === "mitre-attack"
             );
 
             const scenarios = [
-
                 `A security analyst discovers suspicious activity involving "${technique.name}". What is the best first step?`,
-
                 `An organisation wants to defend against "${technique.name}". What should its security team do?`,
-
                 `During an investigation, a team identifies possible use of "${technique.name}". What should they do next?`,
-
                 `A security team is reviewing the MITRE ATT&CK technique "${technique.name}". Which action is most appropriate?`,
-
                 `A possible "${technique.name}" technique has been detected. What should the analyst do?`
-
             ];
 
             return {
-
                 id: `mitre-${ref.external_id}`,
-
                 title: technique.name,
-
                 topic: "MITRE ATT&CK",
-
                 difficulty: "Intermediate",
-
                 scenario: scenarios[index],
-
                 question: "Which response is the most appropriate?",
-
                 options: [
-
                     "Investigate the evidence and follow the organisation's incident response procedures.",
-
                     "Ignore the alert because the activity is always harmless.",
-
                     "Disable all security monitoring tools.",
-
                     "Immediately delete all system logs."
-
                 ],
-
                 answerIndex: 0,
-
                 explanation:
                     `${technique.description?.slice(0, 350) || technique.name} ` +
                     "Investigate the evidence and follow incident response procedures.",
-
                 reference: ref.external_id,
-
                 url: `https://attack.mitre.org/techniques/${ref.external_id.replace(".", "/")}/`
-
             };
-
         });
 
         res.json(questions);
 
     } catch (error) {
-
         console.error("Generated challenges error:", error.message);
 
         res.status(502).json({
             error: "Could not generate challenges from MITRE ATT&CK data."
         });
-
     }
-
 });
 
-
-
-  // REGISTER NEW USER
+// REGISTERING NEW USERS (Updated for personalisation - Nadine)
 
 app.post("/api/register", async (req, res) => {
     try {
-        const { email, password, experience } = req.body;
+        const { username, email, password, experience } = req.body;
 
         if (
+            typeof username !== "string" ||
             typeof email !== "string" ||
             typeof password !== "string" ||
+            !username.trim() ||
             !email.trim() ||
             !password
         ) {
             return res.status(400).json({
-                error: "Email and password are required."
+                error: "Username, email and password are required."
             });
         }
 
+        const normalisedUsername = username.trim();
         const normalisedEmail = email.trim().toLowerCase();
 
-        // Check basic email format
+        // Check the username format
+
+        if (!/^[a-zA-Z0-9_]{3,20}$/.test(normalisedUsername)) {
+            return res.status(400).json({
+                error: "Username must be 3–20 characters and contain only letters, numbers and underscores."
+            });
+        }
+
+        // Checks basic email format
+
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalisedEmail)) {
             return res.status(400).json({
                 error: "Please enter a valid email address."
             });
         }
 
-        // Check password requirements
+        // Checks the password requirements for users
+
         const passwordValid =
             password.length >= 8 &&
             password.length <= 72 &&
@@ -448,7 +465,8 @@ app.post("/api/register", async (req, res) => {
             });
         }
 
-        // Check that the selected experience level is valid - Nadine
+        // Check that the selected experience level is valid
+
         const allowedExperienceLevels = [
             "Beginner",
             "Intermediate",
@@ -466,22 +484,37 @@ app.post("/api/register", async (req, res) => {
             });
         }
 
-        const existingUser = db.prepare(
+        // Check whether email already exists
+
+        const existingEmail = db.prepare(
             "SELECT id FROM users WHERE email = ?"
         ).get(normalisedEmail);
 
-        if (existingUser) {
+        if (existingEmail) {
             return res.status(409).json({
                 error: "An account with this email already exists."
+            });
+        }
+
+        // This will check whether username already exists, 2 users cannot have the same usernames
+
+        const existingUsername = db.prepare(
+            "SELECT id FROM users WHERE username = ? COLLATE NOCASE"
+        ).get(normalisedUsername);
+
+        if (existingUsername) {
+            return res.status(409).json({
+                error: "This username is already taken. Please choose another."
             });
         }
 
         const passwordHash = await bcrypt.hash(password, 12);
 
         const result = db.prepare(`
-            INSERT INTO users (email, password, experience)
-            VALUES (?, ?, ?)
+            INSERT INTO users (username, email, password, experience, xp)
+            VALUES (?, ?, ?, ?, 0)
         `).run(
+            normalisedUsername,
             normalisedEmail,
             passwordHash,
             userExperience
@@ -493,8 +526,11 @@ app.post("/api/register", async (req, res) => {
             message: "Account created successfully!",
             user: {
                 id: result.lastInsertRowid,
+                username: normalisedUsername,
                 email: normalisedEmail,
-                experience: userExperience
+                experience: userExperience,
+                xp: 0,
+                needsUsernameSetup: false
             }
         });
 
@@ -507,40 +543,42 @@ app.post("/api/register", async (req, res) => {
     }
 });
 
-
-// LOGIN EXISTING USER
+// LOGIN EXISTING USER (UPDATED)
 
 app.post("/api/login", async (req, res) => {
-
     try {
+        // Accept either username or email
 
-        const { email, password } = req.body;
+        const identifier = req.body.identifier || req.body.email;
+        const { password } = req.body;
 
         if (
-            typeof email !== "string" ||
+            typeof identifier !== "string" ||
             typeof password !== "string" ||
-            !email.trim() ||
+            !identifier.trim() ||
             !password
         ) {
-
             return res.status(400).json({
-                error: "Email and password are required."
+                error: "Username or email and password are required."
             });
-
         }
 
-        const normalisedEmail = email.trim().toLowerCase();
+        const normalisedIdentifier = identifier.trim();
 
-        const user = db.prepare(
-            "SELECT * FROM users WHERE email = ?"
-        ).get(normalisedEmail);
+        const user = db.prepare(`
+            SELECT *
+            FROM users
+            WHERE email = ? COLLATE NOCASE
+            OR username = ? COLLATE NOCASE
+        `).get(
+            normalisedIdentifier.toLowerCase(),
+            normalisedIdentifier
+        );
 
         if (!user) {
-
             return res.status(401).json({
-                error: "Invalid email or password."
+                error: "Invalid username/email or password."
             });
-
         }
 
         const passwordMatches = await bcrypt.compare(
@@ -549,39 +587,33 @@ app.post("/api/login", async (req, res) => {
         );
 
         if (!passwordMatches) {
-
             return res.status(401).json({
-                error: "Invalid email or password."
+                error: "Invalid username/email or password."
             });
-
         }
 
         createSession(user.id, res);
 
         res.json({
-
             message: "Login successful!",
-
             user: {
                 id: user.id,
+                username: user.username,
                 email: user.email,
-                experience: user.experience
+                experience: user.experience,
+                xp: user.xp,
+                needsUsernameSetup: !user.username
             }
-
         });
 
     } catch (error) {
-
         console.error("Login error:", error);
 
         res.status(500).json({
             error: "Login failed."
         });
-
     }
-
 });
-
 
 /* FORGOT PASSWORD
    For local development, the reset link is printed in the backend terminal.
@@ -601,6 +633,7 @@ app.post("/api/forgot-password", (req, res) => {
         const normalisedEmail = email.trim().toLowerCase();
 
         // Use the same response whether the account exists or not.
+
         const message =
             "If an account exists with that email, a password reset link has been generated.";
 
@@ -610,20 +643,24 @@ app.post("/api/forgot-password", (req, res) => {
 
         if (user) {
             // Generate a random, single-use reset token.
+
             const resetToken = crypto.randomBytes(32).toString("hex");
 
             // Only store the hash of the token in the database.
+
             const tokenHash = crypto
                 .createHash("sha256")
                 .update(resetToken)
                 .digest("hex");
 
             // The reset link expires after 15 minutes.
+
             const expiresAt = new Date(
                 Date.now() + 15 * 60 * 1000
             ).toISOString();
 
             // Remove old reset tokens for this user.
+
             db.prepare(
                 "DELETE FROM password_reset_tokens WHERE userId = ?"
             ).run(user.id);
@@ -638,6 +675,7 @@ app.post("/api/forgot-password", (req, res) => {
                 `http://localhost:5173/reset-password?token=${resetToken}`;
 
             // Local development only: copy this link into your browser.
+
             console.log("\nCyberQuest password reset link:");
             console.log(resetLink);
             console.log("This link expires in 15 minutes.\n");
@@ -647,12 +685,12 @@ app.post("/api/forgot-password", (req, res) => {
 
     } catch (error) {
         console.error("Forgot password error:", error);
+
         res.status(500).json({
             error: "Could not process your password reset request."
         });
     }
 });
-
 
 /* RESET PASSWORD */
 
@@ -672,6 +710,7 @@ app.post("/api/reset-password", async (req, res) => {
         }
 
         // Apply the same password rules as registration.
+
         const passwordValid =
             password.length >= 8 &&
             password.length <= 72 &&
@@ -687,6 +726,7 @@ app.post("/api/reset-password", async (req, res) => {
         }
 
         // Hash the submitted token before looking it up.
+
         const tokenHash = crypto
             .createHash("sha256")
             .update(token)
@@ -709,6 +749,7 @@ app.post("/api/reset-password", async (req, res) => {
         }
 
         // Hash the new password before updating the account.
+
         const passwordHash = await bcrypt.hash(password, 12);
 
         const updatePassword = db.transaction(() => {
@@ -717,6 +758,7 @@ app.post("/api/reset-password", async (req, res) => {
             ).run(passwordHash, resetRecord.userId);
 
             // Mark this token as used.
+
             db.prepare(`
                 UPDATE password_reset_tokens
                 SET usedAt = CURRENT_TIMESTAMP
@@ -724,6 +766,7 @@ app.post("/api/reset-password", async (req, res) => {
             `).run(resetRecord.id);
 
             // Invalidate any other reset links for this user.
+
             db.prepare(`
                 DELETE FROM password_reset_tokens
                 WHERE userId = ? AND id != ?
@@ -733,6 +776,7 @@ app.post("/api/reset-password", async (req, res) => {
         updatePassword();
 
         // Sign out this user's existing sessions.
+
         for (const [sessionToken, session] of sessions.entries()) {
             if (session.userId === resetRecord.userId) {
                 sessions.delete(sessionToken);
@@ -745,54 +789,108 @@ app.post("/api/reset-password", async (req, res) => {
 
     } catch (error) {
         console.error("Reset password error:", error);
+
         res.status(500).json({
             error: "Could not reset your password."
         });
     }
 });
 
-
 // CHECK CURRENT USER
 
 app.get("/api/me", (req, res) => {
-
     const session = getSession(req);
 
     if (!session) {
-
         return res.status(401).json({
             error: "Not logged in."
         });
-
     }
 
     const user = db.prepare(`
-        SELECT id, email, experience
+        SELECT id, username, email, experience, xp
         FROM users
         WHERE id = ?
     `).get(session.userId);
 
     if (!user) {
-
         return res.status(401).json({
             error: "User not found."
         });
-
     }
 
-    res.json({ user });
-
+    res.json({
+        user: {
+            ...user,
+            needsUsernameSetup: !user.username
+        }
+    });
 });
 
+// SET USERNAME FOR EXISTING USERS (Now when existing test users login again, they will have to create a new username - Nadine)
+
+app.post("/api/set-username", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in first."
+            });
+        }
+
+        const { username } = req.body;
+
+        if (
+            typeof username !== "string" ||
+            !/^[a-zA-Z0-9_]{3,20}$/.test(username.trim())
+        ) {
+            return res.status(400).json({
+                error: "Username must be 3–20 characters and contain only letters, numbers and underscores."
+            });
+        }
+
+        const normalisedUsername = username.trim();
+
+        const existingUsername = db.prepare(`
+            SELECT id
+            FROM users
+            WHERE username = ? COLLATE NOCASE
+            AND id != ?
+        `).get(normalisedUsername, session.userId);
+
+        if (existingUsername) {
+            return res.status(409).json({
+                error: "This username is already taken. Please choose another."
+            });
+        }
+
+        db.prepare(`
+            UPDATE users
+            SET username = ?
+            WHERE id = ?
+        `).run(normalisedUsername, session.userId);
+
+        res.json({
+            message: "Username set successfully!",
+            username: normalisedUsername
+        });
+
+    } catch (error) {
+        console.error("Username setup error:", error);
+
+        res.status(500).json({
+            error: "Could not save your username."
+        });
+    }
+});
 
 // LOGOUT
 
 app.post("/api/logout", (req, res) => {
-
     const session = getSession(req);
 
     if (session) {
-
         const token = (req.headers.cookie || "")
             .split(";")
             .map(cookie => cookie.trim())
@@ -800,7 +898,6 @@ app.post("/api/logout", (req, res) => {
             ?.split("=")[1];
 
         if (token) sessions.delete(token);
-
     }
 
     res.clearCookie("cyberquest_session", {
@@ -813,10 +910,10 @@ app.post("/api/logout", (req, res) => {
     res.json({
         message: "Logged out successfully."
     });
-
 });
 
 //Start the server only when running the backend directly - for unit testing
+
 if (require.main === module) {
     app.listen(PORT, () => {
         console.log(`API running at http://localhost:${PORT}`);
@@ -824,4 +921,5 @@ if (require.main === module) {
 }
 
 // Export the app so it can be tested with Jest and Supertest
+
 module.exports = app;

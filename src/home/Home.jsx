@@ -1,3 +1,5 @@
+
+import { useEffect, useState } from "react"
 import Header from "../components/Header"
 import Menu from "../components/Menu"
 import Message from "../components/Message"
@@ -13,16 +15,91 @@ const stats = [
 ]
 
 function Home() {
+    const [user, setUser] = useState(null)
+    const [loading, setLoading] = useState(true)
+    const [username, setUsername] = useState("")
+    const [usernameError, setUsernameError] = useState("")
+    const [savingUsername, setSavingUsername] = useState(false)
+
+    useEffect(() => {
+        fetch("http://localhost:5000/api/me", {
+            credentials: "include"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Could not load your account.")
+                }
+                return response.json()
+            })
+            .then(data => {
+                setUser(data.user)
+            })
+            .catch(error => {
+                console.error(error)
+            })
+            .finally(() => {
+                setLoading(false)
+            })
+    }, [])
+
+    const xp = Number(user?.xp) || 0
+    const level = Math.floor(xp / 500) + 1
+    const xpInLevel = xp % 500
+    const xpProgress = (xpInLevel / 500) * 100
+
+    async function handleUsernameSubmit(event) {
+        event.preventDefault()
+        setUsernameError("")
+        setSavingUsername(true)
+
+        try {
+            const response = await fetch("http://localhost:5000/api/set-username", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({ username })
+            })
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not save your username.")
+            }
+
+            // Reload the user details after setting the username
+            const userResponse = await fetch("http://localhost:5000/api/me", {
+                credentials: "include"
+            })
+
+            const userData = await userResponse.json()
+
+            if (!userResponse.ok) {
+                throw new Error("Username saved, but could not reload your account.")
+            }
+
+            setUser(userData.user)
+            setUsername("")
+        } catch (error) {
+            setUsernameError(error.message)
+        } finally {
+            setSavingUsername(false)
+        }
+    }
+
     return (
         <div className="bg-gray-100">
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
-                    <Header title="Home" subtitle="User" />
-                    
+                    <Header title="Home" subtitle={user?.username || "User"} />
+
                     <main className="flex flex-col p-5">
                         <section className="flex flex-row px-5 pb-5">
                             <div className="w-lg">
-                                <h3 className="text-indigo-500 text-4xl font-bold">Hi User!</h3>
+                                <h3 className="text-indigo-500 text-4xl font-bold">
+                                    Hi {loading ? "..." : user?.username || "User"}!
+                                </h3>
                                 <Message />
                             </div>
                             <div>
@@ -32,6 +109,39 @@ function Home() {
                             </div>
                         </section>
 
+                        {user?.needsUsernameSetup && (
+                            <section className="bg-white rounded-2xl p-5 mb-5 border border-indigo-200">
+                                <h3 className="text-indigo-500 text-xl font-bold">
+                                    Choose your username
+                                </h3>
+                                <p className="text-gray-600 my-2">
+                                    Welcome back! Please choose a username for your CyberQuest account.
+                                </p>
+                                <form onSubmit={handleUsernameSubmit} className="flex flex-col gap-3">
+                                    <input
+                                        type="text"
+                                        value={username}
+                                        onChange={event => setUsername(event.target.value)}
+                                        placeholder="Enter a username"
+                                        minLength="3"
+                                        maxLength="20"
+                                        required
+                                        className="border border-gray-300 rounded-lg p-3"
+                                    />
+                                    {usernameError && (
+                                        <p className="text-red-600">{usernameError}</p>
+                                    )}
+                                    <button
+                                        type="submit"
+                                        disabled={savingUsername}
+                                        className="bg-indigo-600 text-white rounded-lg px-5 py-3 font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                                    >
+                                        {savingUsername ? "Saving..." : "Save Username"}
+                                    </button>
+                                </form>
+                            </section>
+                        )}
+
                         {/* [Daniel] Level display */}
                         {/* [Daniel] All values are static for now, they can be changed to dynamic later */}
                         <section className="bg-white rounded-2xl p-5 flex flex-row items-center border border-gray-200">
@@ -40,20 +150,29 @@ function Home() {
                                     <path fillRule="evenodd" d="M12.516 2.17a.75.75 0 0 0-1.032 0 11.209 11.209 0 0 1-7.877 3.08.75.75 0 0 0-.722.515A12.74 12.74 0 0 0 2.25 9.75c0 5.942 4.064 10.933 9.563 12.348a.749.749 0 0 0 .374 0c5.499-1.415 9.563-6.406 9.563-12.348 0-1.39-.223-2.73-.635-3.985a.75.75 0 0 0-.722-.516l-.143.001c-2.996 0-5.717-1.17-7.734-3.08Zm3.094 8.016a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clipRule="evenodd" />
                                 </svg>
                             </div>
-                            <div className="mx-5">
-                                <h3 className="text-indigo-500 text-2xl font-bold">Level 2</h3>
-                                <div className="bg-gray-300 rounded-full w-75 h-3 my-3">
-                                    <div className="bg-indigo-500 rounded-full w-25 h-3">
-                                    </div>
+                            <div className="mx-5 flex-1">
+                                <h3 className="text-indigo-500 text-2xl font-bold">
+                                    {loading ? "Loading..." : `Level ${level}`}
+                                </h3>
+                                <div className="bg-gray-300 rounded-full w-full h-3 my-3">
+                                    <div
+                                        className="bg-indigo-500 rounded-full h-3"
+                                        style={{ width: `${xpProgress}%` }}
+                                    />
                                 </div>
-                                <p className="text-gray-500 text-right">500/1000 XP</p>
+                                <p className="text-gray-500 text-right">
+                                    {loading ? "Loading XP..." : `${xpInLevel}/500 XP`}
+                                </p>
+                                <p className="text-gray-500 text-right text-sm">
+                                    {loading ? "" : `${xp} total XP`}
+                                </p>
                             </div>
                         </section>
 
                         {/* [Daniel] Stats display; uses stats array */}
                         <section className="grid grid-cols-2 gap-5 my-5">
-                            {stats.map((stat) => (
-                                <section className="bg-white rounded-2xl p-5 flex flex-col border border-gray-200">
+                            {stats.map((stat, index) => (
+                                <section key={index} className="bg-white rounded-2xl p-5 flex flex-col border border-gray-200">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
                                         {stat[2]}
                                     </svg>
@@ -61,9 +180,8 @@ function Home() {
                                     <p className="text-gray-500">{stat[1]}</p>
                                 </section>
                             ))}
-                            
                         </section>
-                                  
+
                         {/* Cybersecurity challenge feature - Nadine*/}
                         {/* <section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
                             <h3 className="text-indigo-500 text-2xl font-bold">
