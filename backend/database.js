@@ -2,8 +2,15 @@
 const Database = require("better-sqlite3");
 const path = require("path");
 
-// The database file inside the backend folder - Nadine
-const db = new Database(path.join(__dirname, "cyberquest.db"));
+// The database file inside the backend folder, updated for unit testing - Nadine
+const db = new Database(
+    path.join(
+        __dirname,
+        process.env.NODE_ENV === "test"
+            ? "cyberquest.test.db"
+            : "cyberquest.db"
+    )
+);
 
 // Table to store cybersecurity vulnerabilities - Nadine
 db.exec(`

@@ -816,10 +816,12 @@ app.post("/api/logout", (req, res) => {
 
 });
 
-//Start the server
+//Start the server only when running the backend directly - for unit testing
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`API running at http://localhost:${PORT}`);
+    });
+}
 
-app.listen(PORT, () => {
-
-    console.log(`API running at http://localhost:${PORT}`);
-
-});
+// Export the app so it can be tested with Jest and Supertest
+module.exports = app;
