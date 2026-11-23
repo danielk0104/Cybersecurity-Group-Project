@@ -1,5 +1,6 @@
 import Header from "../components/Header"
 import Menu from "../components/Menu"
+import Message from "../components/Message"
 import { Link } from "react-router-dom"
 
 // [Daniel] Stats for display on home page; icons from https://heroicons.com/
@@ -22,7 +23,7 @@ function Home() {
                         <section className="flex flex-row px-5 pb-5">
                             <div className="w-lg">
                                 <h3 className="text-indigo-500 text-4xl font-bold">Hi User!</h3>
-                                <p className="text-gray-500">Your journey continues...</p>
+                                <Message />
                             </div>
                             <div>
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-16">
@@ -64,7 +65,7 @@ function Home() {
                         </section>
                                   
                         {/* Cybersecurity challenge feature - Nadine*/}
-                        <section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
+                        {/* <section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
                             <h3 className="text-indigo-500 text-2xl font-bold">
                                 Ready for a Challenge?
                             </h3>
@@ -78,7 +79,7 @@ function Home() {
                             >
                                 Play Cybersecurity Challenges →
                             </Link>
-                        </section>
+                        </section> */}
 
                         {/* [Daniel] Continue learning part... presumably displaying the last lesson the user was learning */}
                         <section className="flex flex-col mb-20">

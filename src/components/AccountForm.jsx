@@ -7,7 +7,7 @@ function AccountForm({ email, setEmail, pass, setPass }) {
         <div>
             {/* [Daniel] Field for email address */}
             <div className="flex flex-col p-5">
-                <h3 className="text-xl">Email Address</h3>
+                <h3 className="text-xl font-semibold">Email Address</h3>
                 <input
                     type="email"
                     value={email}
@@ -21,7 +21,7 @@ function AccountForm({ email, setEmail, pass, setPass }) {
 
             {/* [Daniel] Field for password */}
             <div className="flex flex-col p-5">
-                <h3 className="text-xl">Password</h3>
+                <h3 className="text-xl font-semibold">Password</h3>
                 <input
                     type="password"
                     value={pass}

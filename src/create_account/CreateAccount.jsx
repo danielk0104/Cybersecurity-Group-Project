@@ -1,4 +1,3 @@
-
 import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
 import BackButton from "../components/BackButton"
@@ -89,13 +88,24 @@ function CreateAccount() {
                                     setPass={setPass}
                                 />
 
+                                <p className="text-sm text-gray-600 px-5">
+                                    Your password must contain:
+                                </p>
+                                <ul className="text-sm text-gray-600 px-8 list-disc">
+                                    <li>At least 8 characters</li>
+                                    <li>One uppercase letter</li>
+                                    <li>One lowercase letter</li>
+                                    <li>One number</li>
+                                    <li>One special character (!, @, #, etc.)</li>
+                                </ul>
+
                                 {/* Experience level selection added - Nadine */}
-                                <div className="flex flex-col px-5 mt-5">
+                                <div className="flex flex-col px-5 mt-8">
                                     <label
                                         htmlFor="experience"
-                                        className="text-sm font-semibold text-gray-700 mb-2"
+                                        className="text-xl font-semibold text-gray-700 mb-2"
                                     >
-                                        What is your cybersecurity experience level?
+                                        Your Experience Level
                                     </label>
 
                                     <select
@@ -116,17 +126,6 @@ function CreateAccount() {
                                         </option>
                                     </select>
                                 </div>
-
-                                <p className="text-sm text-gray-600 px-5 mt-5">
-                                    Your password must contain:
-                                </p>
-                                <ul className="text-sm text-gray-600 px-8 list-disc">
-                                    <li>At least 8 characters</li>
-                                    <li>One uppercase letter</li>
-                                    <li>One lowercase letter</li>
-                                    <li>One number</li>
-                                    <li>One special character (!, @, #, etc.)</li>
-                                </ul>
 
                                 {/* Extra form details (email, password) added above - Nadine 
                                 Also altered the continue button below a little*/}
