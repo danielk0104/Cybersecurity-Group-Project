@@ -70,17 +70,73 @@ const lessons = [
     },
     {
         id: 2,
-        title: "Password Security",
+        title: "Passwords",
         difficulty: "Beginner",
         description:
             "Learn how to create strong passwords and use multi-factor authentication."
     },
     {
         id: 3,
+        title: "Browsing",
+        difficulty: "Beginner",
+        description:
+            "HTTPS, suspicious sites, and why open networks are risky."
+    },
+    {
+        id: 4,
+        title: "Devices",
+        difficulty: "Beginner",
+        description:
+            "Why updates matter, malware basics, and backups."
+    },
+    {
+        id: 5,
+        title: "Devices",
+        difficulty: "Intermediate",
+        description:
+            "IP addresses, DNS, firewalls, and VPNs."
+    },
+    {
+        id: 6,
+        title: "Encryption",
+        difficulty: "Intermediate",
+        description:
+            "Symmetric vs. asymmetric encryption, hashing, and how HTTPS uses them."
+    },
+    {
+        id: 7,
+        title: "Encryption",
+        difficulty: "Intermediate",
+        description:
+            "SQL injection, cross-site scripting (XSS), and the OWASP Top 10 at a conceptual level."
+    },
+    {
+        id: 8,
         title: "Malware",
         difficulty: "Intermediate",
         description:
-            "Understand malicious software and how to protect your devices."
+            "Ransomware, trojans, DDoS, and how attacks typically unfold."
+    },
+    {
+        id: 9,
+        title: "Threats",
+        difficulty: "Advanced",
+        description:
+            "Identifying assets, attackers and attack paths, and prioritizing risk."
+    },
+    {
+        id: 10,
+        title: "Authentication",
+        difficulty: "Advanced",
+        description:
+            "OAuth, session management, least privilege, and common implementation mistakes."
+    },
+    {
+        id: 10,
+        title: "Response",
+        difficulty: "Advanced",
+        description:
+            "Detection, containment, recovery, and writing a post-incident review."
     }
 ];
 

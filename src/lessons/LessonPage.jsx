@@ -5,21 +5,21 @@ import { useState, useEffect } from "react"
 
 function LessonPage() {
     // [Daniel] Variables for displaying the lesson
-        const [lessons, setLessons] = useState([])
-        const [error, setError] = useState("")
-        const [loading, setLoading] = useState(true)
+    const [lessons, setLessons] = useState([])
+    const [error, setError] = useState("")
+    const [loading, setLoading] = useState(true)
 
     // Comment from Nadine: Fetch cybersecurity lessons from our backend API. If failed, it saves an error message
     useEffect(() => {
         fetch("http://localhost:5000/api/lessons")
             .then((response) => {
                 if (!response.ok) {
-                    throw new Error("Failed to load lessons")
+                    throw new Error("Failed to load lesson")
                 }
                 return response.json()
             })
             .then((data) => setLessons(data))
-            .catch(() => setError("Could not load lessons."))
+            .catch(() => setError("Could not load lesson."))
             .finally(() => setLoading(false))
     }, [])
     
