@@ -1,15 +1,13 @@
+
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
 import InteractiveScenario from "../challenges/InteractiveScenario"
 import Header from "../components/Header"
-import BackButton from "../components/BackButton"
 import Menu from "../components/Menu"
 
 // Interactive component for API-generated challenges
 function GeneratedChallenge({ challenge }) {
   const [answer, setAnswer] = useState(null);
   const [submitted, setSubmitted] = useState(false);
-
 
   //Edited some section of the Challenges jsx to make sure users with certain levels have access to specific challenges when signing up - Nadine
   return (
@@ -136,16 +134,63 @@ export default function Challenges() {
 
   // Load the original database challenges
   useEffect(() => {
-    fetch("http://localhost:5000/api/challenges")
-      .then((res) => {
-        if (!res.ok) throw new Error("Could not load challenges");
-        return res.json();
-      })
-      .then(setChallenges)
-      .catch(() =>
-        setError("Could not connect to the challenge API. Is the backend running?")
-      )
-      .finally(() => setLoading(false));
+    async function loadChallenges() {
+      try {
+        const response = await fetch(
+          "http://localhost:5000/api/challenges",
+          { credentials: "include" }
+        );
+
+        if (!response.ok) {
+          throw new Error("Could not load challenges.");
+        }
+
+        const data = await response.json();
+        setChallenges(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadChallenges();
+  }, []);
+
+  // Restore previously saved challenge answers
+  useEffect(() => {
+    async function loadChallengeProgress() {
+      try {
+        const response = await fetch(
+          "http://localhost:5000/api/challenges/progress",
+          { credentials: "include" }
+        );
+
+        if (!response.ok) {
+          throw new Error("Could not load saved challenge progress.");
+        }
+
+        const data = await response.json();
+
+        const savedResults = {};
+
+        data.answers.forEach((answer) => {
+          if (answer.isCorrect) {
+            savedResults[answer.challengeId] = {
+              correct: true,
+              explanation: "You have already completed this question.",
+            };
+          }
+        });
+
+        setResults(savedResults);
+        setDifficultyProgress(data.progress || {});
+      } catch (err) {
+        console.error("Could not restore challenge progress:", err);
+      }
+    }
+
+    loadChallengeProgress();
   }, []);
 
   // Load additional challenges generated from MITRE ATT&CK data
@@ -194,6 +239,8 @@ export default function Challenges() {
     if (answers[challenge.id] === undefined) return;
 
     try {
+      setError("");
+
       const response = await fetch(
         `http://localhost:5000/api/challenges/${challenge.id}/answer`,
         {
@@ -206,7 +253,17 @@ export default function Challenges() {
         }
       );
 
-      const result = await response.json();
+      const text = await response.text();
+
+      let result;
+
+      try {
+        result = JSON.parse(text);
+      } catch {
+        throw new Error(
+          "The backend returned an unexpected response. Check that it is running on port 5000."
+        );
+      }
 
       if (!response.ok) {
         throw new Error(result.error || "Could not check answer");
@@ -217,7 +274,7 @@ export default function Challenges() {
         [challenge.id]: result,
       }));
 
-       // This will update the user's progress for specific difficulty level
+      // This will update the user's progress for specific difficulty level
       setDifficultyProgress((previous) => ({
         ...previous,
         [challenge.difficulty]: {
@@ -447,7 +504,7 @@ export default function Challenges() {
                                   {result && !result.correct ? "Try Again" : "Submit Answer"}
                                 </button>
                               ) : (
-                                <div className= "mt-4 rounded-lg bg-green-50 p-4 text-green-800">
+                                <div className="mt-4 rounded-lg bg-green-50 p-4 text-green-800">
                                   <strong>
                                     Correct!
                                   </strong>

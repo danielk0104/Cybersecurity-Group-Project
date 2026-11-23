@@ -97,7 +97,279 @@ app.get("/api/lessons", (req, res) => {
     res.json(lessons);
 });
 
+// Save lesson completion and award XP - Nadine
+
+app.post("/api/lessons/:id/complete", (req, res) => {
+    try {
+        // Check that the user is logged in
+
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to complete lessons."
+            });
+        }
+
+        const lessonId = Number(req.params.id);
+
+        if (!Number.isInteger(lessonId) || lessonId < 1) {
+            return res.status(400).json({
+                error: "Invalid lesson ID."
+            });
+        }
+
+        // Find the lesson
+
+        const lesson = lessons.find(
+            (item) => item.id === lessonId
+        );
+
+        if (!lesson) {
+            return res.status(404).json({
+                error: "Lesson not found."
+            });
+        }
+
+        // Save completion and award XP only once
+
+        const completeLesson = db.transaction(() => {
+
+            const previousCompletion = db.prepare(`
+                SELECT id
+                FROM user_lesson_completions
+                WHERE userId = ? AND lessonId = ?
+            `).get(session.userId, String(lesson.id));
+
+            let xpAwarded = 0;
+
+            if (!previousCompletion) {
+                db.prepare(`
+                    INSERT INTO user_lesson_completions
+                    (userId, lessonId, difficulty)
+                    VALUES (?, ?, ?)
+                `).run(
+                    session.userId,
+                    String(lesson.id),
+                    lesson.difficulty
+                );
+
+                db.prepare(`
+                    UPDATE users
+                    SET xp = xp + 100
+                    WHERE id = ?
+                `).run(session.userId);
+
+                xpAwarded = 100;
+            }
+
+            // This will count all lessons at this difficulty level
+
+            const totalLessons = lessons.filter(
+                (item) => item.difficulty === lesson.difficulty
+            ).length;
+
+            // Count this user's completed lessons at this difficulty level
+
+            const completedLessons = db.prepare(`
+                SELECT COUNT(*) AS total
+                FROM user_lesson_completions
+                WHERE userId = ?
+                AND difficulty = ?
+            `).get(
+                session.userId,
+                lesson.difficulty
+            ).total;
+
+            const difficultyComplete =
+                totalLessons > 0 &&
+                completedLessons === totalLessons;
+
+            // Update the user's progress when every lesson is complete
+
+            if (difficultyComplete) {
+                db.prepare(`
+                    INSERT INTO user_progress
+                    (userId, difficulty, lessonCompleted)
+                    VALUES (?, ?, 1)
+                    ON CONFLICT(userId, difficulty)
+                    DO UPDATE SET
+                        lessonCompleted = 1,
+                        updatedAt = CURRENT_TIMESTAMP
+                `).run(
+                    session.userId,
+                    lesson.difficulty
+                );
+            }
+
+            // Get the user's updated XP and display it on homepage
+
+            const user = db.prepare(`
+                SELECT xp
+                FROM users
+                WHERE id = ?
+            `).get(session.userId);
+
+            return {
+                completedLessons,
+                totalLessons,
+                difficultyComplete,
+                xpAwarded,
+                xp: user.xp
+            };
+        });
+
+        const progress = completeLesson();
+
+        res.json({
+            message: "Lesson completed successfully!",
+            lessonId: lesson.id,
+            lessonTitle: lesson.title,
+            difficulty: lesson.difficulty,
+            ...progress
+        });
+
+    } catch (error) {
+        console.error("Lesson completion error:", error);
+
+        res.status(500).json({
+            error: "Could not save lesson completion."
+        });
+    }
+});
+
 // Get all challenges without revealing the answers
+
+// Save interactive scenario completion - Nadine
+
+app.post("/api/scenarios/:difficulty/complete", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to complete the scenario."
+            });
+        }
+
+        const difficulty = req.params.difficulty;
+
+        // These are the four threats users must find at each difficulty.
+
+        const requiredThreats = {
+            Beginner: ["sender", "urgency", "password", "link"],
+            Intermediate: ["domain", "alert", "bankDetails", "sms"],
+            Advanced: ["shopDomain", "price", "reviews", "payment"]
+        };
+
+        if (!requiredThreats[difficulty]) {
+            return res.status(400).json({
+                error: "Invalid scenario difficulty."
+            });
+        }
+
+        const { found } = req.body;
+
+        // Check that all four threats have been identified.
+
+        if (
+            !Array.isArray(found) ||
+            !requiredThreats[difficulty].every((threat) =>
+                found.includes(threat)
+            )
+        ) {
+            return res.status(400).json({
+                error: "You must identify all four threats before completing the scenario."
+            });
+        }
+
+        // Save completion only once for each user and difficulty.
+
+        const previousCompletion = db.prepare(`
+            SELECT id
+            FROM user_scenario_completions
+            WHERE userId = ? AND difficulty = ?
+        `).get(session.userId, difficulty);
+
+        let alreadyCompleted = Boolean(previousCompletion);
+
+        if (!previousCompletion) {
+            db.prepare(`
+                INSERT INTO user_scenario_completions
+                (userId, difficulty)
+                VALUES (?, ?)
+            `).run(session.userId, difficulty);
+        }
+
+        res.json({
+            message: "Interactive scenario completed successfully!",
+            difficulty,
+            scenarioComplete: true,
+            alreadyCompleted
+        });
+
+    } catch (error) {
+        console.error("Scenario completion error:", error);
+
+        res.status(500).json({
+            error: "Could not save scenario completion."
+        });
+    }
+});
+
+
+
+// Get the user's saved challenge answers
+app.get("/api/challenges/progress", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to view challenge progress."
+            });
+        }
+
+        const answers = db.prepare(`
+            SELECT challengeId, difficulty, isCorrect
+            FROM user_challenge_answers
+            WHERE userId = ?
+        `).all(session.userId);
+
+        const totals = db.prepare(`
+            SELECT difficulty, COUNT(*) AS totalQuestions
+            FROM challenges
+            GROUP BY difficulty
+        `).all();
+
+        const progress = {};
+
+        totals.forEach((item) => {
+            const correctQuestions = answers.filter(
+                answer =>
+                    answer.difficulty === item.difficulty &&
+                    answer.isCorrect === 1
+            ).length;
+
+            progress[item.difficulty] = {
+                correctQuestions,
+                totalQuestions: item.totalQuestions,
+                difficultyComplete:
+                    correctQuestions === item.totalQuestions
+            };
+        });
+
+        res.json({ answers, progress });
+
+    } catch (error) {
+        console.error("Challenge progress error:", error);
+
+        res.status(500).json({
+            error: "Could not load challenge progress."
+        });
+    }
+});
+
 
 app.get("/api/challenges", (req, res) => {
     try {
@@ -117,6 +389,37 @@ app.get("/api/challenges", (req, res) => {
 
         res.status(500).json({
             error: "Could not load challenges"
+        });
+    }
+});
+
+// Get the user's completed interactive scenarios - Nadine
+
+app.get("/api/scenario-progress", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to view scenario progress."
+            });
+        }
+
+        const completedScenarios = db.prepare(`
+            SELECT difficulty
+            FROM user_scenario_completions
+            WHERE userId = ?
+        `).all(session.userId).map(item => item.difficulty);
+
+        res.json({
+            completedScenarios
+        });
+
+    } catch (error) {
+        console.error("Scenario progress error:", error);
+
+        res.status(500).json({
+            error: "Could not load scenario progress."
         });
     }
 });

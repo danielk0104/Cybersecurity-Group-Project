@@ -187,7 +187,32 @@ db.exec(`
     )
 `);
 
-// This is to track which challenges each user has answered correctly - Nadine
+// This will track which individual lessons each user has completed
+db.exec(`
+    CREATE TABLE IF NOT EXISTS user_lesson_completions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        lessonId TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        completedAt TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(userId, lessonId),
+        FOREIGN KEY (userId) REFERENCES users(id)
+    )
+`);
+
+// This will track which interactive scenarios each user has completed
+db.exec(`
+    CREATE TABLE IF NOT EXISTS user_scenario_completions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        difficulty TEXT NOT NULL,
+        completedAt TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(userId, difficulty),
+        FOREIGN KEY (userId) REFERENCES users(id)
+    )
+`);
+
+// This is to track which challenge question each user has answered correctly - Nadine
 db.exec(`
     CREATE TABLE IF NOT EXISTS user_challenge_answers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

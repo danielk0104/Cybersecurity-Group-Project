@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React, { useState, useEffect } from "react";
 
 const scenarios = {
     Beginner: {
@@ -66,36 +67,140 @@ const explanations = {
     },
 };
 
+const threats = {
+    Beginner: ["sender", "urgency", "password", "link"],
+    Intermediate: ["domain", "alert", "bankDetails", "sms"],
+    Advanced: ["shopDomain", "price", "reviews", "payment"],
+};
+
 function InteractiveScenario({ difficulty }) {
     const [found, setFound] = useState([]);
     const [missed, setMissed] = useState([]);
     const [feedback, setFeedback] = useState(null);
     const [score, setScore] = useState(0);
+    const [scenarioComplete, setScenarioComplete] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
 
     const scenario = scenarios[difficulty];
-
-    const threats = {
-        Beginner: ["sender", "urgency", "password", "link"],
-        Intermediate: ["domain", "alert", "bankDetails", "sms"],
-        Advanced: ["shopDomain", "price", "reviews", "payment"],
-    };
-
     const totalThreats = threats[difficulty] || [];
     const finished = found.length === totalThreats.length;
 
+    // Load saved scenario completion when the difficulty changes.
+    useEffect(() => {
+        let active = true;
+
+        async function loadScenarioProgress() {
+            setFound([]);
+            setMissed([]);
+            setFeedback(null);
+            setScore(0);
+            setScenarioComplete(false);
+            setSaveError("");
+            setSaving(false);
+
+            try {
+                const response = await fetch(
+                    "http://localhost:5000/api/scenario-progress",
+                    {
+                        credentials: "include",
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Could not load scenario progress.");
+                }
+
+                const data = await response.json();
+
+                if (active) {
+                    const completed =
+                        data.completedScenarios?.includes(difficulty) || false;
+
+                    setScenarioComplete(completed);
+
+                    if (completed) {
+                        setFound(threats[difficulty] || []);
+                    }
+                }
+            } catch (error) {
+                console.error("Could not load scenario progress:", error);
+                if (active) {
+                    setScenarioComplete(false);
+                }
+            }
+        }
+
+        loadScenarioProgress();
+
+        return () => {
+            active = false;
+        };
+    }, [difficulty]);
+
+    // Save scenario completion after all four threats are found.
+    const saveScenarioCompletion = async (foundThreats) => {
+        if (saving || scenarioComplete) {
+            return;
+        }
+
+        setSaving(true);
+        setSaveError("");
+
+        try {
+            const response = await fetch(
+                `http://localhost:5000/api/scenarios/${difficulty}/complete`,
+                {
+                    method: "POST",
+                    credentials: "include",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ found: foundThreats }),
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Could not save scenario completion."
+                );
+            }
+
+            setScenarioComplete(true);
+        } catch (error) {
+            console.error("Scenario completion error:", error);
+            setSaveError(error.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const handleClick = (id) => {
-        if (found.includes(id) || missed.includes(id) || finished) {
+        if (
+            found.includes(id) ||
+            missed.includes(id) ||
+            finished ||
+            saving
+        ) {
             return;
         }
 
         if (totalThreats.includes(id)) {
-            setFound((previous) => [...previous, id]);
+            const updatedFound = [...found, id];
+
+            setFound(updatedFound);
             setScore((previous) => previous + 10);
             setFeedback({
                 correct: true,
                 title: explanations[id].title,
                 text: explanations[id].text,
             });
+
+            if (updatedFound.length === totalThreats.length) {
+                saveScenarioCompletion(updatedFound);
+            }
         } else {
             setMissed((previous) => [...previous, id]);
             setScore((previous) => Math.max(0, previous - 2));
@@ -112,6 +217,7 @@ function InteractiveScenario({ difficulty }) {
         setMissed([]);
         setFeedback(null);
         setScore(0);
+        setSaveError("");
     };
 
     const Target = ({ id, children, block = false }) => {
@@ -122,7 +228,7 @@ function InteractiveScenario({ difficulty }) {
             <button
                 type="button"
                 onClick={() => handleClick(id)}
-                disabled={isFound || isMissed || finished}
+                disabled={isFound || isMissed || finished || saving}
                 className={`
                     ${block ? "block w-full text-left" : "inline"}
                     rounded transition-all duration-300 cursor-default
@@ -139,6 +245,10 @@ function InteractiveScenario({ difficulty }) {
             </button>
         );
     };
+
+    if (!scenario) {
+        return null;
+    }
 
     return (
         <div className="bg-white rounded-xl shadow-md p-6 border border-gray-200">
@@ -203,7 +313,7 @@ function InteractiveScenario({ difficulty }) {
                         <p className="mb-4">
                             We have detected unusual activity on your university account.
                         </p>
-                        
+
                         <p className="mb-4">
                             To prevent your account from being permanently suspended,
                             please reply with your university{" "}
@@ -437,6 +547,32 @@ function InteractiveScenario({ difficulty }) {
                         Final score: {score}
                     </p>
 
+                    {saving && (
+                        <p className="mt-2 text-blue-700">
+                            Saving your progress...
+                        </p>
+                    )}
+
+                    {scenarioComplete && (
+                        <p className="mt-2 font-semibold text-green-700">
+                            Your scenario completion has been saved!
+                        </p>
+                    )}
+
+                    {saveError && (
+                        <div className="mt-3 text-red-700">
+                            <p>{saveError}</p>
+                            <button
+                                type="button"
+                                onClick={() => saveScenarioCompletion(found)}
+                                disabled={saving}
+                                className="underline font-semibold mt-1"
+                            >
+                                Try saving again
+                            </button>
+                        </div>
+                    )}
+
                     <button
                         type="button"
                         onClick={resetGame}
@@ -445,6 +581,12 @@ function InteractiveScenario({ difficulty }) {
                         Play Again
                     </button>
                 </div>
+            )}
+
+            {scenarioComplete && !finished && (
+                <p className="mt-4 font-semibold text-green-700">
+                    You have already completed this scenario. You can play again for practice.
+                </p>
             )}
 
             <p className="text-xs text-gray-500 mt-5">
