@@ -177,6 +177,7 @@ app.get("/api/challenges", (req, res) => {
     }
 });
 
+
 // Update: This checks the submitted answer and tracks the user's progress - Nadine
 
 app.post("/api/challenges/:id/answer", (req, res) => {
@@ -229,76 +230,140 @@ app.post("/api/challenges/:id/answer", (req, res) => {
 
         const isCorrect = answerIndex === question.correctAnswer;
 
-        // Save the user's answer.
-        // Once a question is answered correctly, it stays completed.
+        // Save the answer and award XP only once
 
-        db.prepare(`
-            INSERT INTO user_challenge_answers
-            (userId, challengeId, difficulty, isCorrect)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(userId, challengeId)
-            DO UPDATE SET
-                isCorrect = MAX(
-                    user_challenge_answers.isCorrect,
-                    excluded.isCorrect
-                ),
-                updatedAt = CURRENT_TIMESTAMP
-        `).run(
-            session.userId,
-            String(question.id),
-            question.difficulty,
-            isCorrect ? 1 : 0
-        );
+        const saveAnswer = db.transaction(() => {
 
-        // Count all questions at this difficulty
+            const previousAnswer = db.prepare(`
+                SELECT isCorrect
+                FROM user_challenge_answers
+                WHERE userId = ? AND challengeId = ?
+            `).get(session.userId, String(question.id));
 
-        const totalQuestions = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM challenges
-            WHERE difficulty = ?
-        `).get(question.difficulty).total;
+            // Only award question XP if this is the first correct answer
 
-        // This will count how many questions the user has answered correctly
+            const newlyCorrect =
+                isCorrect && (!previousAnswer || previousAnswer.isCorrect !== 1);
 
-        const correctQuestions = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM user_challenge_answers
-            WHERE userId = ?
-            AND difficulty = ?
-            AND isCorrect = 1
-        `).get(
-            session.userId,
-            question.difficulty
-        ).total;
-
-        // Complete this difficulty when every question has been answered correctly
-
-        const difficultyComplete =
-            totalQuestions > 0 &&
-            correctQuestions === totalQuestions;
-
-        if (difficultyComplete) {
             db.prepare(`
-                INSERT INTO user_progress
-                (userId, difficulty, challengeCompleted)
-                VALUES (?, ?, 1)
-                ON CONFLICT(userId, difficulty)
+                INSERT INTO user_challenge_answers
+                (userId, challengeId, difficulty, isCorrect)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(userId, challengeId)
                 DO UPDATE SET
-                    challengeCompleted = 1,
+                    isCorrect = MAX(
+                        user_challenge_answers.isCorrect,
+                        excluded.isCorrect
+                    ),
                     updatedAt = CURRENT_TIMESTAMP
             `).run(
                 session.userId,
-                question.difficulty
+                String(question.id),
+                question.difficulty,
+                isCorrect ? 1 : 0
             );
-        }
+
+            let xpAwarded = 0;
+
+            if (newlyCorrect) {
+                db.prepare(`
+                    UPDATE users
+                    SET xp = xp + 50
+                    WHERE id = ?
+                `).run(session.userId);
+
+                xpAwarded += 50;
+            }
+
+            // Count all questions at this difficulty
+
+            const totalQuestions = db.prepare(`
+                SELECT COUNT(*) AS total
+                FROM challenges
+                WHERE difficulty = ?
+            `).get(question.difficulty).total;
+
+            // Count how many questions the user has answered correctly
+
+            const correctQuestions = db.prepare(`
+                SELECT COUNT(*) AS total
+                FROM user_challenge_answers
+                WHERE userId = ?
+                AND difficulty = ?
+                AND isCorrect = 1
+            `).get(
+                session.userId,
+                question.difficulty
+            ).total;
+
+            // Complete this difficulty when every question has been answered correctly
+
+            const difficultyComplete =
+                totalQuestions > 0 &&
+                correctQuestions === totalQuestions;
+
+            // Check whether the difficulty was already completed
+
+            const previousProgress = db.prepare(`
+                SELECT challengeCompleted
+                FROM user_progress
+                WHERE userId = ? AND difficulty = ?
+            `).get(session.userId, question.difficulty);
+
+            let bonusAwarded = false;
+
+            if (difficultyComplete && !previousProgress?.challengeCompleted) {
+
+                db.prepare(`
+                    INSERT INTO user_progress
+                    (userId, difficulty, challengeCompleted)
+                    VALUES (?, ?, 1)
+                    ON CONFLICT(userId, difficulty)
+                    DO UPDATE SET
+                        challengeCompleted = 1,
+                        updatedAt = CURRENT_TIMESTAMP
+                `).run(
+                    session.userId,
+                    question.difficulty
+                );
+
+                // Award the difficulty completion bonus
+
+                db.prepare(`
+                    UPDATE users
+                    SET xp = xp + 250
+                    WHERE id = ?
+                `).run(session.userId);
+
+                xpAwarded += 250;
+                bonusAwarded = true;
+            }
+
+            // Get the user's updated XP total
+
+            const user = db.prepare(`
+                SELECT xp
+                FROM users
+                WHERE id = ?
+            `).get(session.userId);
+
+            return {
+                correctQuestions,
+                totalQuestions,
+                difficultyComplete,
+                xpAwarded,
+                bonusAwarded,
+                xp: user.xp
+            };
+        });
+
+        const progress = saveAnswer();
 
         res.json({
             correct: isCorrect,
             explanation: question.explanation,
             difficulty: question.difficulty,
-            correctQuestions,
-            totalQuestions,
-            difficultyComplete
+            ...progress
         });
 
     } catch (error) {
@@ -309,6 +374,7 @@ app.post("/api/challenges/:id/answer", (req, res) => {
         });
     }
 });
+
 
 // MITRE ATT&CK techniques - Nadine
 
