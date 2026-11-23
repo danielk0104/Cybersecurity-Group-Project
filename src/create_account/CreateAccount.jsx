@@ -1,3 +1,4 @@
+
 import Header from "../components/Header"
 import AccountForm from "../components/AccountForm"
 import BackButton from "../components/BackButton"
@@ -10,6 +11,7 @@ function CreateAccount() {
     const navigate = useNavigate()
 
     //Form section added - Nadine
+    const [username, setUsername] = useState("")
     const [email, setEmail] = useState("")
     const [pass, setPass] = useState("")
     const [experience, setExperience] = useState("Beginner")
@@ -31,6 +33,7 @@ function CreateAccount() {
                 },
                 credentials: "include",
                 body: JSON.stringify({
+                    username,
                     email,
                     password: pass,
                     experience
@@ -80,6 +83,34 @@ function CreateAccount() {
                                 {loading && (
                                     <p className="text-center">Creating account...</p>
                                 )}
+
+                                {/* Update - Username field added - Nadine */}
+                                <div className="flex flex-col px-5 mt-5">
+                                    <label
+                                        htmlFor="username"
+                                        className="text-xl font-semibold text-gray-700 mb-2"
+                                    >
+                                        Username
+                                    </label>
+
+                                    <input
+                                        id="username"
+                                        type="text"
+                                        value={username}
+                                        onChange={(e) => setUsername(e.target.value)}
+                                        placeholder="Choose a username"
+                                        minLength={3}
+                                        maxLength={20}
+                                        pattern="[a-zA-Z0-9_]+"
+                                        title="Use 3–20 characters: letters, numbers or underscores."
+                                        className="border border-gray-300 rounded-lg p-3 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                        required
+                                    />
+
+                                    <p className="text-sm text-gray-500 mt-1">
+                                        3–20 characters. Letters, numbers and underscores only.
+                                    </p>
+                                </div>
 
                                 <AccountForm
                                     email={email}

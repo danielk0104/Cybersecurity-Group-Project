@@ -1,7 +1,6 @@
 
 import { useState } from "react"
 import Header from "../components/Header"
-import AccountForm from "../components/AccountForm"
 import BackButton from "../components/BackButton"
 import { Link, useNavigate } from "react-router-dom"
 
@@ -10,7 +9,7 @@ function Login() {
     const navigate = useNavigate()
 
     // [Nadine] Store email and password entered by the user
-    const [email, setEmail] = useState("")
+    const [identifier, setIdentifier] = useState("")
     const [pass, setPass] = useState("")
 
     // [Nadine] Store login errors and loading status
@@ -32,7 +31,7 @@ function Login() {
                 },
                 credentials: "include",
                 body: JSON.stringify({
-                    email,
+                    identifier,
                     password: pass
                 })
             })
@@ -68,16 +67,49 @@ function Login() {
                         <section className="flex flex-col">
                             {/* [Daniel] Login form */}
                             <form onSubmit={handleSubmit}>
-                                <AccountForm
-                                    email={email}
-                                    setEmail={setEmail}
-                                    pass={pass}
-                                    setPass={setPass}
-                                />
+                                {/* Update - Email or username field (Nadine) */}
+                                <div className="flex flex-col px-5 mt-5">
+                                    <label
+                                        htmlFor="identifier"
+                                        className="text-xl font-semibold text-gray-700 mb-2"
+                                    >
+                                        Email or Username
+                                    </label>
+
+                                    <input
+                                        id="identifier"
+                                        type="text"
+                                        value={identifier}
+                                        onChange={(e) => setIdentifier(e.target.value)}
+                                        placeholder="Enter your email or username"
+                                        className="border border-gray-300 rounded-lg p-3 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                        required
+                                    />
+                                </div>
+
+                                {/* Password field */}
+                                <div className="flex flex-col px-5 mt-5">
+                                    <label
+                                        htmlFor="password"
+                                        className="text-xl font-semibold text-gray-700 mb-2"
+                                    >
+                                        Password
+                                    </label>
+
+                                    <input
+                                        id="password"
+                                        type="password"
+                                        value={pass}
+                                        onChange={(e) => setPass(e.target.value)}
+                                        placeholder="Enter your password"
+                                        className="border border-gray-300 rounded-lg p-3 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                        required
+                                    />
+                                </div>
 
                                 {/* [Nadine] Display login errors */}
                                 {error && (
-                                    <p className="text-red-600 text-center font-semibold">
+                                    <p className="text-red-600 text-center font-semibold mt-3">
                                         {error}
                                     </p>
                                 )}
