@@ -124,7 +124,7 @@ function LessonPage() {
                 <div className="flex flex-col min-h-screen">
                     <Header title="Lessons" />
 
-                    <main className="flex flex-col mt-30">
+                    <main className="flex flex-col mt-30 mb-8">
                         <Link to="/lessons">
                             <section className="flex flex-row items-center p-5">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-10 mr-3">
