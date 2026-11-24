@@ -59,7 +59,7 @@ function Login() {
                 <div className="flex flex-col min-h-screen">
                     <Header title="Login" />
 
-                    <main className="flex flex-col p-5">
+                    <main className="flex flex-col p-5 mt-30">
                         <section className="flex flex-col">
                             <BackButton link="/" />
                         </section>

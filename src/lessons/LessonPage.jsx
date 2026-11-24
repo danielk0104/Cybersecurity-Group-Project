@@ -27,13 +27,32 @@ function LessonPage() {
     const { id } = useParams()
     const lessonPage = lessons.find((lesson) => lesson.title === id)
 
+    // [Daniel] Load the lesson content
+    const [content, setContent] = useState([])
+
+    useEffect(() => {
+        fetch("http://localhost:5000/api/lessons/content")
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("Failed to load lesson")
+                }
+                return response.json()
+            })
+            .then((data) => setContent(data))
+            .catch(() => setError("Could not load lesson."))
+            .finally(() => setLoading(false))
+    }, [])
+
+    // [Daniel] Select the right content to display
+    const lessonContent = content.find((item) => item.title === lessonPage.title)
+
     return (
         <div className="bg-gray-100">
             <div className="animate-slide">
                 <div className="flex flex-col min-h-screen">
                     <Header title="Lessons" />
 
-                    <main className="flex flex-col">
+                    <main className="flex flex-col mt-30">
                         <Link to="/lessons">
                             <section className="flex flex-row items-center p-5">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-10 mr-3">
@@ -50,9 +69,12 @@ function LessonPage() {
                             ) : error ? (
                                 <p className="text-red-500">{error}</p>
                             ) : lessonPage ? (
-                                <h3 className="text-indigo-500 text-4xl font-bold mb-5">
-                                    {lessonPage.title}
-                                </h3>
+                                <div>
+                                    <h3 className="text-indigo-500 text-4xl font-bold mb-5">
+                                        {lessonPage.title}
+                                    </h3>
+                                    <p className="text-lg">{lessonContent?.content}</p>
+                                </div>
                             ) : (
                                 <p>That lesson does not appear to exist.</p>
                             )}

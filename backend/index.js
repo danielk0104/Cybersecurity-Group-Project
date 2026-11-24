@@ -66,77 +66,88 @@ const lessons = [
         title: "Phishing",
         difficulty: "Beginner",
         description:
-            "Learn how to identify suspicious emails, links and messages."
+            "Learn how to identify suspicious emails, links and messages.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Phishing"
     },
     {
         id: 2,
         title: "Passwords",
         difficulty: "Beginner",
         description:
-            "Learn how to create strong passwords and use multi-factor authentication."
+            "Learn how to create strong passwords and use multi-factor authentication.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Password"
     },
     {
         id: 3,
         title: "Browsing",
         difficulty: "Beginner",
         description:
-            "HTTPS, suspicious sites, and why open networks are risky."
+            "HTTPS, suspicious sites, and why open networks are risky.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Browser_security"
     },
     {
         id: 4,
         title: "Devices",
         difficulty: "Beginner",
         description:
-            "Why updates matter, malware basics, and backups."
+            "Why updates matter, malware basics, and backups.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Computer"
     },
     {
         id: 5,
-        title: "Devices",
+        title: "Networks",
         difficulty: "Intermediate",
         description:
-            "IP addresses, DNS, firewalls, and VPNs."
+            "IP addresses, DNS, firewalls, and VPNs.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Network_security"
     },
     {
         id: 6,
         title: "Encryption",
         difficulty: "Intermediate",
         description:
-            "Symmetric vs. asymmetric encryption, hashing, and how HTTPS uses them."
+            "Symmetric vs. asymmetric encryption, hashing, and how HTTPS uses them.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Encryption"
     },
     {
         id: 7,
-        title: "Encryption",
+        title: "Web",
         difficulty: "Intermediate",
         description:
-            "SQL injection, cross-site scripting (XSS), and the OWASP Top 10 at a conceptual level."
+            "SQL injection, cross-site scripting (XSS), and the OWASP Top 10 at a conceptual level.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Internet_security"
     },
     {
         id: 8,
         title: "Malware",
         difficulty: "Intermediate",
         description:
-            "Ransomware, trojans, DDoS, and how attacks typically unfold."
+            "Ransomware, trojans, DDoS, and how attacks typically unfold.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Malware"
     },
     {
         id: 9,
         title: "Threats",
         difficulty: "Advanced",
         description:
-            "Identifying assets, attackers and attack paths, and prioritizing risk."
+            "Identifying assets, attackers and attack paths, and prioritizing risk.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Computer_security"
     },
     {
         id: 10,
         title: "Authentication",
         difficulty: "Advanced",
         description:
-            "OAuth, session management, least privilege, and common implementation mistakes."
+            "OAuth, session management, least privilege, and common implementation mistakes.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Authenticator"
     },
     {
-        id: 10,
+        id: 11,
         title: "Response",
         difficulty: "Advanced",
         description:
-            "Detection, containment, recovery, and writing a post-incident review."
+            "Detection, containment, recovery, and writing a post-incident review.",
+        resource: "https://en.wikipedia.org/api/rest_v1/page/summary/Secure_by_design"
     }
 ];
 
@@ -1032,6 +1043,34 @@ app.post("/api/logout", (req, res) => {
     res.json({
         message: "Logged out successfully."
     });
+});
+
+// [Daniel] Lesson content
+app.get("/api/lessons/content", async (req, res) => {
+    const lessonContent = [];
+
+    try {
+        for (let i=0; i < lessons.length; i++) {
+            const response = await fetch(lessons[i].resource);
+
+            if (!response.ok) {
+                throw new Error("Lesson API request failure");
+            }
+
+            const data = await response.json();
+
+            lessonContent.push({"title" : lessons[i].title, "content" : data.extract});
+        }
+
+        res.json(lessonContent);
+
+    } catch (error) {
+        console.error("Lesson fetch error", error.message);
+
+        res.status(502).json({
+            error: "Could not load lesson data. Please try again."
+        });
+    }
 });
 
 //Start the server only when running the backend directly - for unit testing

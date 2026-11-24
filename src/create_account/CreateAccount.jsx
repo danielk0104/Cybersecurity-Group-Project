@@ -68,7 +68,7 @@ function CreateAccount() {
                 <div className="flex flex-col min-h-screen">
                     <Header title="Create Account" />
 
-                    <main className="flex flex-col p-5">
+                    <main className="flex flex-col p-5 mt-30">
                         <section className="flex flex-col">
                             <BackButton link="/" />
                         </section>
