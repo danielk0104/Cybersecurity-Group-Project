@@ -1,3 +1,5 @@
+require("dotenv").config(); //For the Google Gemini AI API
+
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
@@ -163,6 +165,171 @@ app.get("/api/health", (req, res) => {
 app.get("/api/lessons", (req, res) => {
     res.json(lessons);
 });
+
+
+// Generate an AI quiz for a lesson using Google Gemini
+
+app.post("/api/lessons/:id/quiz", async (req, res) => {
+    try {
+        // Check that the user is logged in
+
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to generate a quiz."
+            });
+        }
+
+        // Find the requested lesson
+
+        const lessonId = Number(req.params.id);
+
+        const lesson = lessons.find(
+            (item) => item.id === lessonId
+        );
+
+        if (!lesson) {
+            return res.status(404).json({
+                error: "Lesson not found."
+            });
+        }
+
+        // Check that the Gemini API key is available
+
+        if (!process.env.GEMINI_API_KEY) {
+            return res.status(500).json({
+                error: "Gemini API key is not configured."
+            });
+        }
+
+        // Get the lesson content to give Gemini more information
+
+        let lessonText = lesson.description;
+
+        try {
+            const contentResponse = await fetch(lesson.resource);
+
+            if (contentResponse.ok) {
+                const contentData = await contentResponse.json();
+
+                if (contentData.extract) {
+                    lessonText += "\n\n" + contentData.extract;
+                }
+            }
+        } catch (contentError) {
+            console.log("Using lesson description instead of external content.");
+        }
+
+        // Connect to Google Gemini
+
+        const { GoogleGenAI } = await import("@google/genai");
+
+        const ai = new GoogleGenAI({
+            apiKey: process.env.GEMINI_API_KEY
+        });
+
+        // Ask Gemini to create five multiple-choice questions
+
+        const prompt = `
+            You are creating a cybersecurity quiz for a university
+            learning application called CyberQuest.
+
+            Create exactly 5 multiple-choice questions about this lesson.
+
+            Lesson title: ${lesson.title}
+            Difficulty: ${lesson.difficulty}
+
+            Lesson information:
+            ${lessonText.slice(0, 7000)}
+
+            Requirements:
+            - Each question must have exactly 4 answer options.
+            - Only one answer must be correct.
+            - Questions must test understanding of the lesson.
+            - Make the questions appropriate for the difficulty level.
+            - Include a short explanation of the correct answer.
+            - Do not repeat questions.
+            - Return only the requested JSON structure.
+        `;
+
+        const response = await ai.models.generateContent({
+            model: "gemini-2.5-flash-lite",
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                responseJsonSchema: {
+                    type: "ARRAY",
+                    items: {
+                        type: "OBJECT",
+                        properties: {
+                            question: {
+                                type: "STRING"
+                            },
+                            options: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "STRING"
+                                }
+                            },
+                            answerIndex: {
+                                type: "INTEGER"
+                            },
+                            explanation: {
+                                type: "STRING"
+                            }
+                        },
+                        required: [
+                            "question",
+                            "options",
+                            "answerIndex",
+                            "explanation"
+                        ]
+                    }
+                }
+            }
+        });
+
+        // Convert Gemini's response into JavaScript data
+
+        const questions = JSON.parse(response.text);
+
+        // Check that Gemini returned valid questions
+
+        if (
+            !Array.isArray(questions) ||
+            questions.length !== 5 ||
+            questions.some((question) =>
+                typeof question.question !== "string" ||
+                !Array.isArray(question.options) ||
+                question.options.length !== 4 ||
+                !Number.isInteger(question.answerIndex) ||
+                question.answerIndex < 0 ||
+                question.answerIndex > 3 ||
+                typeof question.explanation !== "string"
+            )
+        ) {
+            throw new Error("Gemini returned an invalid quiz format.");
+        }
+
+        // Send the generated questions to the frontend
+
+        res.json({
+            lessonId: lesson.id,
+            lessonTitle: lesson.title,
+            difficulty: lesson.difficulty,
+            questions
+        });
+
+    } catch (error) {
+        console.error("AI quiz generation error:", error);
+
+        res.status(502).json({
+            error: "Could not generate the AI quiz. Please try again."
+        });
+    }
+});
+
 
 // Save lesson completion and award XP - Nadine
 
