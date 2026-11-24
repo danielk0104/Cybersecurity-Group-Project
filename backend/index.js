@@ -1,4 +1,12 @@
-require("dotenv").config(); //For the Google Gemini AI API
+require("dotenv").config({
+    path: require("path").join(__dirname, ".env")
+}); 
+console.log(
+    process.env.GEMINI_API_KEY
+        ? "Gemini API key loaded successfully"
+        : "Gemini API key is missing"
+);
+//For the Google Gemini AI API //For the Google Gemini AI API
 
 const express = require("express");
 const cors = require("cors");
@@ -254,7 +262,7 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
         `;
 
         const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash-lite",
+            model: "gemini-3.5-flash-lite",
             contents: prompt,
             config: {
                 responseMimeType: "application/json",
@@ -322,12 +330,16 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("AI quiz generation error:", error);
+        console.error("Google Gemini AI API quiz generation error:", error);
 
-        res.status(502).json({
-            error: "Could not generate the AI quiz. Please try again."
-        });
-    }
+        const errorMessage = error.status === 503
+        ? "Our quiz generator is busy right now. Please wait a moment and try again."
+        : "We couldn't prepare your quiz right now. Please try again.";
+
+    res.status(502).json({
+        error: errorMessage
+    });
+}
 });
 
 
@@ -1006,10 +1018,10 @@ app.get("/api/challenges/generated", async (req, res) => {
         res.json(questions);
 
     } catch (error) {
-        console.error("Generated challenges error:", error.message);
+        console.error("Challenges error:", error.message);
 
         res.status(502).json({
-            error: "Could not generate challenges from MITRE ATT&CK data."
+            error: "Could not start challenges from MITRE ATT&CK data."
         });
     }
 });
