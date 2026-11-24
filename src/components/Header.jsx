@@ -20,7 +20,7 @@ function Header(props) {
     }
 
     return (
-        <header className="bg-white w-lg flex flex-col sticky top-0 border-b border-gray-200">
+        <header className="bg-white w-lg flex flex-col fixed top border-b border-gray-200">
             <h1 className="text-4xl font-bold mt-10 px-5">{props.title}</h1>
             {Search(props.search)}
         </header>

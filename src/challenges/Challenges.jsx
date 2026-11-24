@@ -302,7 +302,7 @@ export default function Challenges() {
         <div className="flex flex-col min-h-screen">
           <Header title="Cybersecurity Challenges" />
 
-          <main className="min-h-screen bg-gray-100 p-5 mb-10">
+          <main className="min-h-screen bg-gray-100 p-5 mb-10 mt-30">
             <div className="mx-auto max-w-3xl">
               {/* <Link to="/home" className="text-indigo-600 hover:underline">
                 ← Back to Home

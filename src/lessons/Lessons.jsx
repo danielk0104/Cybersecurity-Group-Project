@@ -90,7 +90,7 @@ function Lessons() {
                         setSearchLessons={setSearchLessons}
                     />
 
-                    <main className="flex flex-col">
+                    <main className={selectedDifficulty !== null ? "flex flex-col mt-40" : "flex flex-col mt-30"}>
                         {/*Comment (Nadine): This will display cybersecurity lessons from the backend*/}
                         <section className="flex flex-col p-5 mb-20">
                             <h3 className="text-indigo-500 text-4xl font-bold mb-5">
