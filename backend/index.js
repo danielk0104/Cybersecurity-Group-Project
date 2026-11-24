@@ -585,6 +585,7 @@ app.get("/api/challenges/progress", (req, res) => {
         const totals = db.prepare(`
             SELECT difficulty, COUNT(*) AS totalQuestions
             FROM challenges
+            WHERE status = 'approved'
             GROUP BY difficulty
         `).all();
 
@@ -620,8 +621,9 @@ app.get("/api/challenges/progress", (req, res) => {
 app.get("/api/challenges", (req, res) => {
     try {
         const challenges = db.prepare(`
-            SELECT id, title, scenario, question, options, difficulty, topic
+            SELECT id, title, scenario, question, options, difficulty, topic, source, sourceID
             FROM challenges
+            WHERE status = 'approved'
             ORDER BY id
         `).all();
 
@@ -704,7 +706,7 @@ app.post("/api/challenges/:id/answer", (req, res) => {
         const question = db.prepare(`
             SELECT id, correctAnswer, explanation, options, difficulty
             FROM challenges
-            WHERE id = ?
+            WHERE id = ? AND status = 'approved'
         `).get(id);
 
         if (!question) {
@@ -773,7 +775,7 @@ app.post("/api/challenges/:id/answer", (req, res) => {
             const totalQuestions = db.prepare(`
                 SELECT COUNT(*) AS total
                 FROM challenges
-                WHERE difficulty = ?
+                WHERE difficulty = ? AND status = 'approved'
             `).get(question.difficulty).total;
 
             // Count how many questions the user has answered correctly

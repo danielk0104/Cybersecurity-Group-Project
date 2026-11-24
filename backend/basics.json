@@ -1,0 +1,44 @@
+[
+  { "term": "Phishing", "category": "Phishing", "definition": "A scam where attackers send fake emails that look genuine to trick you into giving away information or clicking a harmful link." },
+  { "term": "Smishing", "category": "Phishing", "definition": "Phishing carried out through text messages (SMS)." },
+  { "term": "Vishing", "category": "Phishing", "definition": "Phishing carried out through phone calls." },
+  { "term": "Pretexting", "category": "Phishing", "definition": "Making up a believable story to trick someone into handing over information." },
+  { "term": "Baiting", "category": "Phishing", "definition": "Leaving something tempting, such as an infected USB drive, for someone to pick up and use." },
+  { "term": "Tailgating", "category": "Phishing", "definition": "Following an authorised person into a secure area without permission." },
+
+  { "term": "Multi-factor authentication", "category": "Password Security", "definition": "Proving who you are with two or more checks, such as a password and a code sent to your phone." },
+  { "term": "Password manager", "category": "Password Security", "definition": "A tool that creates, stores and fills in strong, unique passwords for you." },
+  { "term": "Brute force attack", "category": "Password Security", "definition": "Guessing a password by trying lots of combinations until one works." },
+  { "term": "Credential stuffing", "category": "Password Security", "definition": "Trying passwords leaked from one site on other sites, hoping people reused them." },
+  { "term": "Passphrase", "category": "Password Security", "definition": "A long password made of several random words." },
+  { "term": "Hashing", "category": "Password Security", "definition": "Turning data, such as a password, into a scrambled fixed-length value that is very hard to reverse." },
+  { "term": "Biometrics", "category": "Password Security", "definition": "Using a physical feature, such as a fingerprint or face, to prove who you are." },
+
+  { "term": "Ransomware", "category": "Malware", "definition": "Malware that locks or encrypts your files and demands payment to unlock them." },
+  { "term": "Virus", "category": "Malware", "definition": "Malware that attaches itself to a file or program and spreads when that file is opened or run." },
+  { "term": "Worm", "category": "Malware", "definition": "Malware that spreads by itself across networks without anyone opening a file." },
+  { "term": "Trojan", "category": "Malware", "definition": "Malware disguised as a legitimate program so you install it yourself." },
+  { "term": "Spyware", "category": "Malware", "definition": "Malware that secretly watches what you do and sends the information to an attacker." },
+  { "term": "Adware", "category": "Malware", "definition": "Software that floods you with unwanted adverts." },
+  { "term": "Botnet", "category": "Malware", "definition": "A network of infected devices that an attacker controls remotely." },
+
+  { "term": "Firewall", "category": "Protecting Devices", "definition": "A system that filters network traffic and blocks anything suspicious or unauthorised." },
+  { "term": "VPN", "category": "Protecting Devices", "definition": "A service that sends your internet traffic through an encrypted tunnel." },
+  { "term": "Antivirus software", "category": "Protecting Devices", "definition": "Software that scans for, blocks and removes malware." },
+  { "term": "Encryption", "category": "Protecting Devices", "definition": "Scrambling data so that only someone with the right key can read it." },
+  { "term": "Patch", "category": "Protecting Devices", "definition": "A software update that fixes a security weakness or bug." },
+  { "term": "Backup", "category": "Protecting Devices", "definition": "A spare copy of your data that you can restore if the original is lost or locked." },
+
+  { "term": "HTTPS", "category": "Web Security", "definition": "The secure version of HTTP, which encrypts data between your browser and a website." },
+  { "term": "SQL injection", "category": "Web Security", "definition": "Typing malicious database commands into a form to read or change data you should not be able to." },
+  { "term": "Cross-site scripting (XSS)", "category": "Web Security", "definition": "Injecting harmful scripts into a web page so they run in other visitors' browsers." },
+  { "term": "CAPTCHA", "category": "Web Security", "definition": "A test designed to tell real people apart from automated bots." },
+
+  { "term": "Malware", "category": "Security Basics", "definition": "Software designed to damage devices or steal data." },
+  { "term": "Social engineering", "category": "Security Basics", "definition": "Tricking people, rather than hacking systems, into giving up information or access." },
+  { "term": "Vulnerability", "category": "Security Basics", "definition": "A weakness in software, hardware or a process that attackers could take advantage of." },
+  { "term": "Exploit", "category": "Security Basics", "definition": "Code or a technique that takes advantage of a vulnerability." },
+  { "term": "DDoS attack", "category": "Security Basics", "definition": "Flooding a service with traffic from many sources so real users cannot use it." },
+  { "term": "Insider threat", "category": "Security Basics", "definition": "A security risk that comes from someone inside an organisation, such as an employee." },
+  { "term": "Data breach", "category": "Security Basics", "definition": "An incident where private information is accessed or exposed without permission." }
+]

@@ -45,6 +45,22 @@ db.exec(`
     )
 `);
 
+
+// Columns used by the question generator and the approval workflow
+const challengeColumns = db.prepare("PRAGMA table_info(challenges)").all();
+
+const addChallengeColumn = (name, definition) => {
+    if (!challengeColumns.some((column) => column.name === name)) {
+        db.exec(`ALTER TABLE challenges ADD COLUMN ${name} ${definition}`);
+    }
+};
+
+addChallengeColumn("source", "TEXT");
+addChallengeColumn("sourceId", "TEXT");
+addChallengeColumn("generator", "TEXT");
+addChallengeColumn("status", "TEXT DEFAULT 'approved'");
+
+
 // Add sample challenges only when the table is empty
 const challengeCount = db
     .prepare("SELECT COUNT(*) AS count FROM challenges")
