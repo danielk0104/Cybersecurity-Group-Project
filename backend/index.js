@@ -51,7 +51,7 @@ function createSession(userId, res) {
 }
 
 function getSession(req) {
-    const token = (req.cookies?.cyberquest_session;
+    const token = req.cookies?.cyberquest_session;
         if (!token){
             return null;
         }
@@ -308,7 +308,8 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
                 question.answerIndex <= 3 &&
                 typeof question.explanation === "string"
             );
-        if (!validQuiz)
+
+        if (!validQuiz) {
             throw new Error("Gemini returned an invalid quiz format.");
         }
 
@@ -864,7 +865,7 @@ app.get("/api/attack/techniques", async (req, res) => {
                     !item.deprecated
             )
             .slice(0, limit)
-            .map(item) => {
+            .map((item) => {
                 const reference = item.external_references?.find(
                     ref => ref.source_name === "mitre-attack"
                 );

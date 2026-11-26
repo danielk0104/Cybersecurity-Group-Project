@@ -1,18 +1,18 @@
-
 const Database = require("better-sqlite3");
 const path = require("path");
 
-// The database file inside the backend folder, updated for unit testing - Nadine
-const db = new Database(
-    path.join(
-        __dirname,
-        process.env.NODE_ENV === "test"
-            ? "cyberquest.test.db"
-            : "cyberquest.db"
-    )
-);
+// Keeps unit testing separate from the main database - Nadine
+const dbName =
+    process.env.NODE_ENV === "test"
+        ? "cyberquest.test.db"
+        : "cyberquest.db";
 
-// Table to store cybersecurity vulnerabilities - Nadine
+const db = new Database(path.join(__dirname, dbName));  
+
+// SQLite doesn't enable foreign keys by default
+db.pragma("foreign_keys = ON");
+
+// Main tables
 db.exec(`
     CREATE TABLE IF NOT EXISTS vulnerabilities (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,7 +29,6 @@ db.exec(`
     )
 `);
 
-// Table to store fictional cybersecurity challenges - Nadine
 db.exec(`
     CREATE TABLE IF NOT EXISTS challenges (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -183,7 +182,6 @@ db.exec(`
     )
 `);
 
-// Index to make password reset token lookups faster
 db.exec(`
     CREATE INDEX IF NOT EXISTS idx_password_reset_token_hash
     ON password_reset_tokens(tokenHash)
