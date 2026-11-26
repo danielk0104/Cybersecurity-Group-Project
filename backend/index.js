@@ -11,10 +11,6 @@ const app = express();
 const PORT = 5000;
 const crypto = require("crypto");
 
-// Check that the Gemini API key is available - Nadine
-if (!process.env.GEMINI_API_KEY){
-    console.warn ("Warning: Gemini API key not found in .env");
-}
 
 app.use(cors({
     origin: "http://localhost:5173",
@@ -23,6 +19,15 @@ app.use(cors({
 
 app.use(express.json());
 app.use(cookieParser());
+
+// Check that the Gemini API key is available for lesson quiz generator - Nadine
+if (!process.env.GEMINI_API_KEY){
+    console.warn ("Warning: Gemini API key not found in .env");
+}
+
+// --------------------------------------------------
+// Sessions
+// --------------------------------------------------
 
 
 //Sessions are stored in memory for now
@@ -46,24 +51,24 @@ function createSession(userId, res) {
 }
 
 function getSession(req) {
-    const cookies = (req.headers.cookie || "").split(";");
+    const token = (req.cookies?.cyberquest_session;
+        if (!token){
+            return null;
+        }
 
-    const sessionCookie = cookies
-        .map(cookie => cookie.trim())
-        .find(cookie => cookie.startsWith("cyberquest_session="));
+        const session = sessions.get(token);
 
-    if (!sessionCookie) return null;
-
-    const token = sessionCookie.split("=")[1];
-    const session = sessions.get(token);
-
-    if (!session || session.expires < Date.now()) {
+        if (!session || session.expires <= Date.now()) {
         sessions.delete(token);
         return null;
     }
 
     return session;
 }
+
+// --------------------------------------------------
+// Lesson information - Daniel
+// --------------------------------------------------
 
 const lessons = [
     {
@@ -156,7 +161,10 @@ const lessons = [
     }
 ];
 
-// Our first API endpoint
+// --------------------------------------------------
+// API routes
+// --------------------------------------------------
+
 
 app.get("/api/health", (req, res) => {
     res.json({
@@ -170,12 +178,12 @@ app.get("/api/lessons", (req, res) => {
 });
 
 
-// Generate an AI quiz for a lesson using Google Gemini
+// --------------------------------------------------
+// Generate a quiz using Gemini
+// --------------------------------------------------
 
 app.post("/api/lessons/:id/quiz", async (req, res) => {
     try {
-        // Check that the user is logged in
-
         const session = getSession(req);
 
         if (!session) {
@@ -184,21 +192,15 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
             });
         }
 
-        // Find the requested lesson
-
         const lessonId = Number(req.params.id);
-
         const lesson = lessons.find(
-            (item) => item.id === lessonId
-        );
+            (item) => item.id === lessonId);
 
         if (!lesson) {
             return res.status(404).json({
                 error: "Lesson not found."
             });
         }
-
-        // Check that the Gemini API key is available
 
         if (!process.env.GEMINI_API_KEY) {
             return res.status(500).json({
@@ -207,7 +209,6 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
         }
 
         // Get the lesson content to give Gemini more information
-
         let lessonText = lesson.description;
 
         try {
@@ -220,23 +221,21 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
                     lessonText += "\n\n" + contentData.extract;
                 }
             }
-        } catch (contentError) {
-            console.log("Using lesson description instead of external content.");
+        } catch (error) {
+            console.log("External lesson content unavailable. Using the saved description.");
         }
 
         // Connect to Google Gemini
-
         const { GoogleGenAI } = await import("@google/genai");
 
         const ai = new GoogleGenAI({
             apiKey: process.env.GEMINI_API_KEY
         });
 
-        // Ask Gemini to create five multiple-choice questions
+        // Google Gemini generates five multiple-choice questions
 
         const prompt = `
-            You are creating a cybersecurity quiz for a university
-            learning application called CyberQuest.
+            Create a cybersecurity quiz for a learning application called CyberQuest.
 
             Create exactly 5 multiple-choice questions about this lesson.
 
@@ -253,7 +252,7 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
             - Make the questions appropriate for the difficulty level.
             - Include a short explanation of the correct answer.
             - Do not repeat questions.
-            - Return only the requested JSON structure.
+            - Return only the requested JSON structure/format only.
         `;
 
         const response = await ai.models.generateContent({
@@ -293,30 +292,27 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
             }
         });
 
-        // Convert Gemini's response into JavaScript data
-
         const questions = JSON.parse(response.text);
 
-        // Check that Gemini returned valid questions
-
-        if (
-            !Array.isArray(questions) ||
-            questions.length !== 5 ||
-            questions.some((question) =>
-                typeof question.question !== "string" ||
-                !Array.isArray(question.options) ||
-                question.options.length !== 4 ||
-                !Number.isInteger(question.answerIndex) ||
-                question.answerIndex < 0 ||
-                question.answerIndex > 3 ||
-                typeof question.explanation !== "string"
-            )
-        ) {
+        // Check that Gemini returned the correct number and format of questions.
+        const validQuiz =
+            Array.isArray(questions)&&
+            questions.length === 5 &&
+            questions.every(question =>
+                typeof uestion.question === "string" &&
+                Array.isArray(question.options) &&
+                question.options.length === 4 &&
+                question.options.every(option => typeof option === "string") &&
+                Number.isInteger(question.answerIndex) &&
+                question.answerIndex >= 0 &&
+                question.answerIndex <= 3 &&
+                typeof question.explanation === "string"
+            );
+        if (!validQuiz)
             throw new Error("Gemini returned an invalid quiz format.");
         }
 
         // Send the generated questions to the frontend
-
         res.json({
             lessonId: lesson.id,
             lessonTitle: lesson.title,
@@ -338,7 +334,10 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
 });
 
 
+// --------------------------------------------------
 // Save lesson completion and award XP - Nadine
+// --------------------------------------------------
+
 
 app.post("/api/lessons/:id/complete", (req, res) => {
     try {
