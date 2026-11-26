@@ -341,8 +341,6 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
 
 app.post("/api/lessons/:id/complete", (req, res) => {
     try {
-        // Check that the user is logged in
-
         const session = getSession(req);
 
         if (!session) {
@@ -359,11 +357,7 @@ app.post("/api/lessons/:id/complete", (req, res) => {
             });
         }
 
-        // Find the lesson
-
-        const lesson = lessons.find(
-            (item) => item.id === lessonId
-        );
+        const lesson = lessons.find((item) => item.id === lessonId);
 
         if (!lesson) {
             return res.status(404).json({
@@ -372,9 +366,7 @@ app.post("/api/lessons/:id/complete", (req, res) => {
         }
 
         // Save completion and award XP only once
-
         const completeLesson = db.transaction(() => {
-
             const previousCompletion = db.prepare(`
                 SELECT id
                 FROM user_lesson_completions
@@ -403,14 +395,12 @@ app.post("/api/lessons/:id/complete", (req, res) => {
                 xpAwarded = 100;
             }
 
-            // This will count all lessons at this difficulty level
-
+            // This will count all lessons at specific difficulty level
             const totalLessons = lessons.filter(
                 (item) => item.difficulty === lesson.difficulty
             ).length;
 
-            // Count this user's completed lessons at this difficulty level
-
+            // Count this user's completed lessons at specific difficulty level
             const completedLessons = db.prepare(`
                 SELECT COUNT(*) AS total
                 FROM user_lesson_completions
@@ -426,7 +416,6 @@ app.post("/api/lessons/:id/complete", (req, res) => {
                 completedLessons === totalLessons;
 
             // Update the user's progress when every lesson is complete
-
             if (difficultyComplete) {
                 db.prepare(`
                     INSERT INTO user_progress
@@ -441,8 +430,6 @@ app.post("/api/lessons/:id/complete", (req, res) => {
                     lesson.difficulty
                 );
             }
-
-            // Get the user's updated XP and display it on homepage
 
             const user = db.prepare(`
                 SELECT xp
@@ -478,9 +465,11 @@ app.post("/api/lessons/:id/complete", (req, res) => {
     }
 });
 
-// Get all challenges without revealing the answers
 
-// Save interactive scenario completion - Nadine
+
+// --------------------------------------------------
+// Save Interactive scenarios compeletion - Nadine
+// --------------------------------------------------
 
 app.post("/api/scenarios/:difficulty/complete", (req, res) => {
     try {
@@ -494,8 +483,6 @@ app.post("/api/scenarios/:difficulty/complete", (req, res) => {
 
         const difficulty = req.params.difficulty;
 
-        // These are the four threats users must find at each difficulty.
-
         const requiredThreats = {
             Beginner: ["sender", "urgency", "password", "link"],
             Intermediate: ["domain", "alert", "bankDetails", "sms"],
@@ -508,15 +495,13 @@ app.post("/api/scenarios/:difficulty/complete", (req, res) => {
             });
         }
 
-        const { found } = req.body;
-
         // Check that all four threats have been identified.
+        const { found } = req.body;
+        const threats = requiredThreats[difficulty];
 
         if (
             !Array.isArray(found) ||
-            !requiredThreats[difficulty].every((threat) =>
-                found.includes(threat)
-            )
+            !threats.every((threat) => found.includes(threat))
         ) {
             return res.status(400).json({
                 error: "You must identify all four threats before completing the scenario."
@@ -524,7 +509,6 @@ app.post("/api/scenarios/:difficulty/complete", (req, res) => {
         }
 
         // Save completion only once for each user and difficulty.
-
         const previousCompletion = db.prepare(`
             SELECT id
             FROM user_scenario_completions
