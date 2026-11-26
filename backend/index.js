@@ -936,44 +936,44 @@ app.get("/api/challenges/generated", async (req, res) => {
         );
 
         if (!response.ok) {
-            throw new Error("MITRE request failed");
+            throw new Error("MITRE request failed.");
         }
 
         const data = await response.json();
 
         const techniques = data.objects
-            .filter(
-                (item) =>
-                    item.type === "attack-pattern" &&
-                    !item.revoked &&
-                    !item.x_mitre_deprecated &&
-                    item.name &&
-                    item.external_references?.some(
-                        (ref) => ref.source_name === "mitre-attack"
-                    )
+            .filter(item =>
+                item.type === "attack-pattern" &&
+                !item.revoked &&
+                !item.x_mitre_deprecated &&
+                item.name &&
+                item.external_references?.some(
+                    ref => ref.source_name === "mitre-attack"
+                )
             )
             .slice(0, 5);
 
         const scenarios = [
-                `A security analyst discovers suspicious activity involving "${technique.name}". What is the best first step?`,
-                `An organisation wants to defend against "${technique.name}". What should its security team do?`,
-                `During an investigation, a team identifies possible use of "${technique.name}". What should they do next?`,
-                `A security team is reviewing the MITRE ATT&CK technique "${technique.name}". Which action is most appropriate?`,
-                `A possible "${technique.name}" technique has been detected. What should the analyst do?`
-            
+            "A security analyst discovers suspicious activity involving",
+            "An organisation wants to defend against",
+            "During an investigation, a team identifies possible use of",
+            "A security team is reviewing the MITRE ATT&CK technique",
+            "A possible attack involving"
         ];
 
         const questions = techniques.map((technique, index) => {
             const reference = technique.external_references.find(
-                (item) => item.source_name === "mitre-attack"
+                item => item.source_name === "mitre-attack"
             );
 
+            const techniqueId = reference.external_id;
+
             return {
-                id: `mitre-${ref.external_id}`,
+                id: `mitre-${techniqueId}`,
                 title: technique.name,
                 topic: "MITRE ATT&CK",
                 difficulty: "Intermediate",
-                scenario: scenarios[index],
+                scenario: `${scenarios[index]} "${technique.name}". What should the security team do?`,
                 question: "Which response is the most appropriate?",
                 options: [
                     "Investigate the evidence and follow the organisation's incident response procedures.",
@@ -985,15 +985,15 @@ app.get("/api/challenges/generated", async (req, res) => {
                 explanation:
                     `${technique.description?.slice(0, 350) || technique.name} ` +
                     "Investigate the evidence and follow incident response procedures.",
-                reference: ref.external_id,
-                url: `https://attack.mitre.org/techniques/${ref.external_id.replace(".", "/")}/`
+                reference: techniqueId,
+                url: `https://attack.mitre.org/techniques/${techniqueId.replace(".", "/")}/`
             };
         });
 
         res.json(questions);
 
     } catch (error) {
-        console.error("Challenges error:", error.message);
+        console.error("Generated challenge error:", error.message);
 
         res.status(502).json({
             error: "Could not start challenges from MITRE ATT&CK data."
@@ -1001,7 +1001,9 @@ app.get("/api/challenges/generated", async (req, res) => {
     }
 });
 
-// REGISTERING NEW USERS (Updated for personalisation - Nadine)
+// -------------------------------------------------
+// REGISTERING NEW USERS (Updated for personalisation on homepage - Nadine)
+// -------------------------------------------------
 
 app.post("/api/register", async (req, res) => {
     try {
@@ -1023,15 +1025,11 @@ app.post("/api/register", async (req, res) => {
         const normalisedUsername = username.trim();
         const normalisedEmail = email.trim().toLowerCase();
 
-        // Check the username format
-
-        if (!/^[a-zA-Z0-9_]{3,20}$/.test(normalisedUsername)) {
+        if (!isValidUsername(normalisedUsername)) {
             return res.status(400).json({
                 error: "Username must be 3–20 characters and contain only letters, numbers and underscores."
             });
         }
-
-        // Checks basic email format
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalisedEmail)) {
             return res.status(400).json({
@@ -1055,8 +1053,6 @@ app.post("/api/register", async (req, res) => {
             });
         }
 
-        // Check that the selected experience level is valid
-
         const allowedExperienceLevels = [
             "Beginner",
             "Intermediate",
@@ -1075,7 +1071,6 @@ app.post("/api/register", async (req, res) => {
         }
 
         // Check whether email already exists
-
         const existingEmail = db.prepare(
             "SELECT id FROM users WHERE email = ?"
         ).get(normalisedEmail);
@@ -1087,7 +1082,6 @@ app.post("/api/register", async (req, res) => {
         }
 
         // This will check whether username already exists, 2 users cannot have the same usernames
-
         const existingUsername = db.prepare(
             "SELECT id FROM users WHERE username = ? COLLATE NOCASE"
         ).get(normalisedUsername);
@@ -1137,7 +1131,7 @@ app.post("/api/register", async (req, res) => {
 
 app.post("/api/login", async (req, res) => {
     try {
-        // Accept either username or email
+        // Users can log in with either username or email
 
         const identifier = req.body.identifier || req.body.email;
         const { password } = req.body;
@@ -1205,10 +1199,14 @@ app.post("/api/login", async (req, res) => {
     }
 });
 
-/* FORGOT PASSWORD
-   For local development, the reset link is printed in the backend terminal.
-   No email service is required for this demonstration.
-*/
+
+
+// --------------------------------------------------
+// Forgot and reset pssword
+// --------------------------------------------------
+
+// For local development, reset links are printed in the terminal.
+// Izba has implemented Resend for live deployment
 
 app.post("/api/forgot-password", (req, res) => {
     try {
@@ -1222,35 +1220,30 @@ app.post("/api/forgot-password", (req, res) => {
 
         const normalisedEmail = email.trim().toLowerCase();
 
-        // Use the same response whether the account exists or not.
-
         const message =
             "If an account exists with that email, a password reset link has been generated.";
 
-        const user = db.prepare(
-            "SELECT id FROM users WHERE email = ?"
-        ).get(normalisedEmail);
+        const user = db.prepare(`
+            SELECT id
+            FROM users
+            WHERE email = ?
+        `).get(normalisedEmail);
 
         if (user) {
-            // Generate a random, single-use reset token.
-
             const resetToken = crypto.randomBytes(32).toString("hex");
 
             // Only store the hash of the token in the database.
-
             const tokenHash = crypto
                 .createHash("sha256")
                 .update(resetToken)
                 .digest("hex");
 
             // The reset link expires after 15 minutes.
-
             const expiresAt = new Date(
                 Date.now() + 15 * 60 * 1000
             ).toISOString();
 
-            // Remove old reset tokens for this user.
-
+            // Remove any previous reset link for this account
             db.prepare(
                 "DELETE FROM password_reset_tokens WHERE userId = ?"
             ).run(user.id);
@@ -1282,7 +1275,7 @@ app.post("/api/forgot-password", (req, res) => {
     }
 });
 
-/* RESET PASSWORD */
+// Set a new password using a valid reset link.
 
 app.post("/api/reset-password", async (req, res) => {
     try {
@@ -1299,23 +1292,11 @@ app.post("/api/reset-password", async (req, res) => {
             });
         }
 
-        // Apply the same password rules as registration.
-
-        const passwordValid =
-            password.length >= 8 &&
-            password.length <= 72 &&
-            /[A-Z]/.test(password) &&
-            /[a-z]/.test(password) &&
-            /[0-9]/.test(password) &&
-            /[^A-Za-z0-9]/.test(password);
-
-        if (!passwordValid) {
+        if (!isValidPassword(password)) {
             return res.status(400).json({
                 error: "Password must be 8–72 characters and include an uppercase letter, lowercase letter, number and special character."
             });
         }
-
-        // Hash the submitted token before looking it up.
 
         const tokenHash = crypto
             .createHash("sha256")
@@ -1338,8 +1319,6 @@ app.post("/api/reset-password", async (req, res) => {
             });
         }
 
-        // Hash the new password before updating the account.
-
         const passwordHash = await bcrypt.hash(password, 12);
 
         const updatePassword = db.transaction(() => {
@@ -1348,7 +1327,6 @@ app.post("/api/reset-password", async (req, res) => {
             ).run(passwordHash, resetRecord.userId);
 
             // Mark this token as used.
-
             db.prepare(`
                 UPDATE password_reset_tokens
                 SET usedAt = CURRENT_TIMESTAMP
@@ -1356,7 +1334,6 @@ app.post("/api/reset-password", async (req, res) => {
             `).run(resetRecord.id);
 
             // Invalidate any other reset links for this user.
-
             db.prepare(`
                 DELETE FROM password_reset_tokens
                 WHERE userId = ? AND id != ?
@@ -1366,7 +1343,6 @@ app.post("/api/reset-password", async (req, res) => {
         updatePassword();
 
         // Sign out this user's existing sessions.
-
         for (const [sessionToken, session] of sessions.entries()) {
             if (session.userId === resetRecord.userId) {
                 sessions.delete(sessionToken);
@@ -1386,7 +1362,9 @@ app.post("/api/reset-password", async (req, res) => {
     }
 });
 
-// CHECK CURRENT USER
+// --------------------------------------------------
+// Check current users and username setup
+// --------------------------------------------------
 
 app.get("/api/me", (req, res) => {
     const session = getSession(req);
@@ -1417,7 +1395,9 @@ app.get("/api/me", (req, res) => {
     });
 });
 
-// SET USERNAME FOR EXISTING USERS (Now when existing test users login again, they will have to create a new username - Nadine)
+// --------------------------------------------------
+// SET USERNAME FOR EXISTING USERS (When existing test users login again, they will have to create a new username - Nadine)
+// --------------------------------------------------
 
 app.post("/api/set-username", (req, res) => {
     try {
@@ -1433,7 +1413,7 @@ app.post("/api/set-username", (req, res) => {
 
         if (
             typeof username !== "string" ||
-            !/^[a-zA-Z0-9_]{3,20}$/.test(username.trim())
+            !isValidUsername(username.trim())
         ) {
             return res.status(400).json({
                 error: "Username must be 3–20 characters and contain only letters, numbers and underscores."
@@ -1441,7 +1421,6 @@ app.post("/api/set-username", (req, res) => {
         }
 
         const normalisedUsername = username.trim();
-
         const existingUsername = db.prepare(`
             SELECT id
             FROM users
@@ -1475,20 +1454,15 @@ app.post("/api/set-username", (req, res) => {
     }
 });
 
-// LOGOUT
-
+// --------------------------------------------------
+// Logout
+// --------------------------------------------------
 app.post("/api/logout", (req, res) => {
-    const session = getSession(req);
-
-    if (session) {
-        const token = (req.headers.cookie || "")
-            .split(";")
-            .map(cookie => cookie.trim())
-            .find(cookie => cookie.startsWith("cyberquest_session="))
-            ?.split("=")[1];
-
-        if (token) sessions.delete(token);
-    }
+    const token =
+    req.cookies?.cyberquest_session;
+        if (token) {
+            sessions.delete(token);
+        }
 
     res.clearCookie("cyberquest_session", {
         httpOnly: true,
@@ -1502,7 +1476,9 @@ app.post("/api/logout", (req, res) => {
     });
 });
 
+// --------------------------------------------------
 // [Daniel] Lesson content
+// --------------------------------------------------
 app.get("/api/lessons/content", async (req, res) => {
     const lessonContent = [];
 
@@ -1530,7 +1506,9 @@ app.get("/api/lessons/content", async (req, res) => {
     }
 });
 
+// --------------------------------------------------
 //Start the server only when running the backend directly - for unit testing
+// --------------------------------------------------
 
 if (require.main === module) {
     app.listen(PORT, () => {
@@ -1539,5 +1517,4 @@ if (require.main === module) {
 }
 
 // Export the app so it can be tested with Jest and Supertest
-
 module.exports = app;
