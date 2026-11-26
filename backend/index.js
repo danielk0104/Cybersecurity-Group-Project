@@ -542,8 +542,36 @@ app.post("/api/scenarios/:difficulty/complete", (req, res) => {
 });
 
 
+// --------------------------------------------------
+// Challenges
+// --------------------------------------------------
 
-// Get the user's saved challenge answers
+app.get("/api/challenges", (req, res) => {
+    try {
+        const challenges = db.prepare(`
+            SELECT id, title, scenario, question, options, difficulty, topic, source, sourceID
+            FROM challenges
+            WHERE status = 'approved'
+            ORDER BY id
+        `).all();
+
+        const formattedChallenges = challenges.map(challenge => ({
+            ...challenge,
+            options: JSON.parse(challenge.options)
+        }));
+
+        res.json(formattedChallenges)
+
+    } catch (error) {
+        console.error("Challenge loading error:", error);
+
+        res.status(500).json({
+            error: "Could not load challenges"
+        });
+    }
+});
+
+// Get the user's saved challenge answers and progress
 app.get("/api/challenges/progress", (req, res) => {
     try {
         const session = getSession(req);
@@ -569,20 +597,20 @@ app.get("/api/challenges/progress", (req, res) => {
 
         const progress = {};
 
-        totals.forEach((item) => {
-            const correctQuestions = answers.filter(
-                answer =>
-                    answer.difficulty === item.difficulty &&
-                    answer.isCorrect === 1
+        for (const item of totals) {
+            const correctQuestions = answers.filter(answer =>
+                answer.difficulty === item.difficulty &&
+                answer.isCorrect === 1
             ).length;
 
             progress[item.difficulty] = {
                 correctQuestions,
                 totalQuestions: item.totalQuestions,
                 difficultyComplete:
-                    correctQuestions === item.totalQuestions
+                item.totalQuestions > 0 &&
+                correctQuestions === item.totalQuestions
             };
-        });
+        }
 
         res.json({ answers, progress });
 
@@ -596,67 +624,9 @@ app.get("/api/challenges/progress", (req, res) => {
 });
 
 
-app.get("/api/challenges", (req, res) => {
-    try {
-        const challenges = db.prepare(`
-            SELECT id, title, scenario, question, options, difficulty, topic, source, sourceID
-            FROM challenges
-            WHERE status = 'approved'
-            ORDER BY id
-        `).all();
-
-        res.json(challenges.map((challenge) => ({
-            ...challenge,
-            options: JSON.parse(challenge.options)
-        })));
-
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            error: "Could not load challenges"
-        });
-    }
-});
-
-// Get the user's completed interactive scenarios - Nadine
-
-app.get("/api/scenario-progress", (req, res) => {
-    try {
-        const session = getSession(req);
-
-        if (!session) {
-            return res.status(401).json({
-                error: "Please log in to view scenario progress."
-            });
-        }
-
-        const completedScenarios = db.prepare(`
-            SELECT difficulty
-            FROM user_scenario_completions
-            WHERE userId = ?
-        `).all(session.userId).map(item => item.difficulty);
-
-        res.json({
-            completedScenarios
-        });
-
-    } catch (error) {
-        console.error("Scenario progress error:", error);
-
-        res.status(500).json({
-            error: "Could not load scenario progress."
-        });
-    }
-});
-
-
-// Update: This checks the submitted answer and tracks the user's progress - Nadine
-
+// Checks answer and updates the user's XP and progress - Nadine
 app.post("/api/challenges/:id/answer", (req, res) => {
     try {
-        // This checks that the user is logged in
-
         const session = getSession(req);
 
         if (!session) {
@@ -678,8 +648,6 @@ app.post("/api/challenges/:id/answer", (req, res) => {
                 error: "Invalid question ID or answer."
             });
         }
-
-        // Finds the question
 
         const question = db.prepare(`
             SELECT id, correctAnswer, explanation, options, difficulty
@@ -703,18 +671,14 @@ app.post("/api/challenges/:id/answer", (req, res) => {
 
         const isCorrect = answerIndex === question.correctAnswer;
 
-        // Save the answer and award XP only once
-
         const saveAnswer = db.transaction(() => {
-
             const previousAnswer = db.prepare(`
                 SELECT isCorrect
                 FROM user_challenge_answers
                 WHERE userId = ? AND challengeId = ?
             `).get(session.userId, String(question.id));
 
-            // Only award question XP if this is the first correct answer
-
+            // A question only earns XP the first time it is answered correctly
             const newlyCorrect =
                 isCorrect && (!previousAnswer || previousAnswer.isCorrect !== 1);
 
@@ -748,15 +712,13 @@ app.post("/api/challenges/:id/answer", (req, res) => {
                 xpAwarded += 50;
             }
 
-            // Count all questions at this difficulty
+            // Counts how many qustions user got correct against total questions
 
             const totalQuestions = db.prepare(`
                 SELECT COUNT(*) AS total
                 FROM challenges
                 WHERE difficulty = ? AND status = 'approved'
             `).get(question.difficulty).total;
-
-            // Count how many questions the user has answered correctly
 
             const correctQuestions = db.prepare(`
                 SELECT COUNT(*) AS total
@@ -769,14 +731,11 @@ app.post("/api/challenges/:id/answer", (req, res) => {
                 question.difficulty
             ).total;
 
-            // Complete this difficulty when every question has been answered correctly
-
             const difficultyComplete =
                 totalQuestions > 0 &&
                 correctQuestions === totalQuestions;
 
-            // Check whether the difficulty was already completed
-
+            // Checks whether the difficulty level was already completed
             const previousProgress = db.prepare(`
                 SELECT challengeCompleted
                 FROM user_progress
@@ -800,8 +759,7 @@ app.post("/api/challenges/:id/answer", (req, res) => {
                     question.difficulty
                 );
 
-                // Award the difficulty completion bonus
-
+                // Award the difficulty completion bonus XP
                 db.prepare(`
                     UPDATE users
                     SET xp = xp + 250
@@ -813,7 +771,6 @@ app.post("/api/challenges/:id/answer", (req, res) => {
             }
 
             // Get the user's updated XP total
-
             const user = db.prepare(`
                 SELECT xp
                 FROM users
@@ -848,6 +805,40 @@ app.post("/api/challenges/:id/answer", (req, res) => {
     }
 });
 
+// --------------------------------------------------
+// Get the user's completed interactive scenario progress - Nadine
+// --------------------------------------------------
+
+app.get("/api/scenario-progress", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to view scenario progress."
+            });
+        }
+
+        const completedScenarios = db.prepare(`
+            SELECT difficulty
+            FROM user_scenario_completions
+            WHERE userId = ?
+        `).all(session.userId).map(item => item.difficulty);
+
+        res.json({
+            completedScenarios
+        });
+
+    } catch (error) {
+        console.error("Scenario progress error:", error);
+
+        res.status(500).json({
+            error: "Could not load scenario progress."
+        });
+    }
+});
+
+
 
 // MITRE ATT&CK techniques - Nadine
 
@@ -863,26 +854,28 @@ app.get("/api/attack/techniques", async (req, res) => {
 
         const data = await response.json();
 
+        const requestedLimit = Number(req.query.limit) || 5;
+        const limit = Math.min(Math.max(requestedLimit, 1), 10);
+
         const techniques = data.objects
-            .filter(
-                (item) =>
+            .filter((item) =>
                     item.type === "attack-pattern" &&
                     !item.revoked &&
                     !item.deprecated
             )
-            .slice(0, Math.min(Number(req.query.limit) || 5, 10))
-            .map((item) => ({
-                name: item.name,
-                description: item.description || "No description available.",
-                id:
-                    item.external_references?.find(
-                        (ref) => ref.source_name === "mitre-attack"
-                    )?.external_id || "N/A",
-                url:
-                    item.external_references?.find(
-                        (ref) => ref.source_name === "mitre-attack"
-                    )?.url || "https://attack.mitre.org/"
-            }));
+            .slice(0, limit)
+            .map(item) => {
+                const reference = item.external_references?.find(
+                    ref => ref.source_name === "mitre-attack"
+                );
+                
+                return{
+                    name: item.name,
+                    description: item.description || "No description available.",
+                    id: reference?.external_id || "N/A",
+                    url: references?.url || "https://attack.mitre.org/"
+                };
+            });
 
         res.json(techniques);
 
@@ -895,7 +888,7 @@ app.get("/api/attack/techniques", async (req, res) => {
     }
 });
 
-// Recent vulnerabilities from the NIST NVD - Nadine
+// Latest vulnerabilities from the NIST National Vulnerability Database
 
 app.get("/api/external/vulnerabilities", async (req, res) => {
     try {
@@ -912,8 +905,8 @@ app.get("/api/external/vulnerabilities", async (req, res) => {
         const vulnerabilities = (data.vulnerabilities || []).map((entry) => {
             const cve = entry.cve;
 
-            const description =
-                cve.descriptions?.find((item) => item.lang === "en")?.value ||
+            const description = cve.descriptions?.find(
+                (item) => item.lang === "en")?.value ||
                 "No description available.";
 
             return {
@@ -935,6 +928,7 @@ app.get("/api/external/vulnerabilities", async (req, res) => {
     }
 });
 
+// Create practice questions using MITRE ATT&CK techniques.
 app.get("/api/challenges/generated", async (req, res) => {
     try {
         const response = await fetch(
@@ -958,20 +952,21 @@ app.get("/api/challenges/generated", async (req, res) => {
                         (ref) => ref.source_name === "mitre-attack"
                     )
             )
-            .slice(0, 10);
+            .slice(0, 5);
 
-        const questions = techniques.slice(0, 5).map((technique, index) => {
-            const ref = technique.external_references.find(
-                (item) => item.source_name === "mitre-attack"
-            );
-
-            const scenarios = [
+        const scenarios = [
                 `A security analyst discovers suspicious activity involving "${technique.name}". What is the best first step?`,
                 `An organisation wants to defend against "${technique.name}". What should its security team do?`,
                 `During an investigation, a team identifies possible use of "${technique.name}". What should they do next?`,
                 `A security team is reviewing the MITRE ATT&CK technique "${technique.name}". Which action is most appropriate?`,
                 `A possible "${technique.name}" technique has been detected. What should the analyst do?`
-            ];
+            
+        ];
+
+        const questions = techniques.map((technique, index) => {
+            const reference = technique.external_references.find(
+                (item) => item.source_name === "mitre-attack"
+            );
 
             return {
                 id: `mitre-${ref.external_id}`,
