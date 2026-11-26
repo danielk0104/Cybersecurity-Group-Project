@@ -1,23 +1,20 @@
 require("dotenv").config({
     path: require("path").join(__dirname, ".env")
 }); 
-console.log(
-    process.env.GEMINI_API_KEY
-        ? "Gemini API key loaded successfully"
-        : "Gemini API key is missing"
-);
-//For the Google Gemini AI API //For the Google Gemini AI API
 
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
 const cookieParser = require("cookie-parser");
 const db = require("./database");
-
 const app = express();
 const PORT = 5000;
+const crypto = require("crypto");
 
-//Creates HTTP-only session cookies, temporary sessions, cleared when backend restarts
+// Check that the Gemini API key is available - Nadine
+if (!process.env.GEMINI_API_KEY){
+    console.warn ("Warning: Gemini API key not found in .env");
+}
 
 app.use(cors({
     origin: "http://localhost:5173",
@@ -27,10 +24,8 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
-const crypto = require("crypto");
 
-// Temporary in-memory sessions for local development
-
+//Sessions are stored in memory for now
 const sessions = new Map();
 
 function createSession(userId, res) {
