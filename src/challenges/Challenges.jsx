@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react"
+import { use, useEffect, useState } from "react"
 import InteractiveScenario from "../challenges/InteractiveScenario"
 import Header from "../components/Header"
 import Menu from "../components/Menu"
@@ -100,6 +100,10 @@ export default function Challenges() {
   // Selected challenge difficulty - Nadine
   const [selectedDifficulty, setSelectedDifficulty] = useState(null);
 
+  // Learning progress for unlocking challenges - Nadine
+const [learningProgress, setLearningProgress] = useState(null);
+const [progressLoading, setProgressLoading] = useState(true);
+
   // Get the logged-in user's experience level
   useEffect(() => {
     async function loadUserExperience() {
@@ -130,6 +134,33 @@ export default function Challenges() {
     }
 
     loadUserExperience();
+  }, []);
+
+  //Control lessons/challenges user can access
+  useEffect(() => {
+    const fetchProgress = async () => {
+      try {
+            const response = await fetch(
+                "http://localhost:5000/api/learning-progress",
+                { credentials: "include" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Failed to fetch learning progress");
+            }
+
+            const progress = await response.json();
+            setLearningProgress(progress);
+
+      } catch (error) {
+            console.error("Error fetching progress:", error);
+            setError("Could not load your learning progress. Please try again.");
+      } finally {
+            setProgressLoading(false);
+      }
+    };
+
+    fetchProgress();
   }, []);
 
   // Load the original database challenges
@@ -224,6 +255,52 @@ export default function Challenges() {
 
   const userDifficulties =
     allowedDifficulties[userExperience] || ["Beginner"];
+
+  
+  //Check if user has completed all parts of specific difficulty level
+  const isDifficultyComplete = (difficulty) => {
+    if (!learningProgress)
+      return false;
+
+    const lessonsDone =
+    learningProgress.learningProgress?.[difficulty]?.difficultyComplete
+
+    const challengesDone =
+        learningProgress.challengeProgress?.[difficulty]?.difficultyComplete;
+
+    const scenarioDone =
+        learningProgress.completedScenarios?.includes(difficulty);
+
+    return lessonsDone && challengesDone && scenarioDone;
+  };
+
+  // Check if the user can access challenges at this difficulty
+const canAccessChallenges = (difficulty) => {
+    if (!learningProgress) return false;
+
+    // Lessons must be completed before challenges can be accessed
+    const lessonsDone =
+        learningProgress.lessonProgress?.[difficulty]?.difficultyComplete;
+
+    if (!lessonsDone) return false;
+
+    switch (difficulty) {
+        case "Beginner":
+            return true;
+
+        case "Intermediate":
+            return isDifficultyComplete("Beginner");
+
+        case "Advanced":
+            return (
+                isDifficultyComplete("Beginner") &&
+                isDifficultyComplete("Intermediate")
+            );
+
+        default:
+            return false;
+    }
+};
 
   // Only show questions belonging to the selected difficulty - Nadine
   const filteredChallenges = challenges.filter(
@@ -328,7 +405,7 @@ export default function Challenges() {
                 </div>
               )}
 
-              {(loading || experienceLoading) && (
+              {(loading || experienceLoading || progressLoading) && (
                 <p>Loading your personalised challenges...</p>
               )}
 
@@ -347,7 +424,8 @@ export default function Challenges() {
                         {["Beginner", "Intermediate", "Advanced"].map(
                           (difficulty) => {
                             const hasAccess =
-                              userDifficulties.includes(difficulty);
+                              userDifficulties.includes(difficulty) &&
+                              canAccessChallenges(difficulty);
 
                             return (
                               <button

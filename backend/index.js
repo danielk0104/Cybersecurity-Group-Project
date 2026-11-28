@@ -840,6 +840,96 @@ app.get("/api/scenario-progress", (req, res) => {
 });
 
 
+// Get the user's progress across all difficulty levels
+app.get("/api/learning-progress", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to view learning progress."
+            });
+        }
+
+        const difficulties = ["Beginner", "Intermediate", "Advanced"];
+
+        const lessonProgress = {};
+        const challengeProgress = {};
+
+        // Lesson progress
+        for (const difficulty of difficulties) {
+            const totalLessons = lessons.filter(
+                lesson => lesson.difficulty === difficulty
+            ).length;
+
+            const completedLessons = db.prepare(`
+                SELECT COUNT(*) AS total
+                FROM user_lesson_completions
+                WHERE userId = ? AND difficulty = ?
+            `).get(session.userId, difficulty).total;
+
+            lessonProgress[difficulty] = {
+                completedLessons,
+                totalLessons,
+                difficultyComplete:
+                    totalLessons > 0 && completedLessons === totalLessons
+            };
+        }
+
+        // Challenge progress
+        const challengeTotals = db.prepare(`
+            SELECT difficulty, COUNT(*) AS total
+            FROM challenges
+            WHERE status = 'approved'
+            GROUP BY difficulty
+        `).all();
+
+        const correctAnswers = db.prepare(`
+            SELECT difficulty, COUNT(*) AS total
+            FROM user_challenge_answers
+            WHERE userId = ? AND isCorrect = 1
+            GROUP BY difficulty
+        `).all(session.userId);
+
+        for (const difficulty of difficulties) {
+            const totalQuestions = challengeTotals.find(
+                item => item.difficulty === difficulty
+            )?.total || 0;
+
+            const correctQuestions = correctAnswers.find(
+                item => item.difficulty === difficulty
+            )?.total || 0;
+
+            challengeProgress[difficulty] = {
+                correctQuestions,
+                totalQuestions,
+                difficultyComplete:
+                    totalQuestions > 0 && correctQuestions === totalQuestions
+            };
+        }
+
+        // Completed scenarios
+        const completedScenarios = db.prepare(`
+            SELECT difficulty
+            FROM user_scenario_completions
+            WHERE userId = ?
+        `).all(session.userId).map(item => item.difficulty);
+
+        res.json({
+            lessonProgress,
+            challengeProgress,
+            completedScenarios
+        });
+
+    } catch (error) {
+        console.error("Learning progress error:", error);
+
+        res.status(500).json({
+            error: "Could not load learning progress."
+        });
+    }
+});
+
 
 // MITRE ATT&CK techniques - Nadine
 
@@ -1005,6 +1095,9 @@ app.get("/api/challenges/generated", async (req, res) => {
 // -------------------------------------------------
 // REGISTERING NEW USERS (Updated for personalisation on homepage - Nadine)
 // -------------------------------------------------
+function isValidUsername(username) {
+    return /^[a-zA-Z0-9_]{3,20}$/.test(username);
+}
 
 app.post("/api/register", async (req, res) => {
     try {

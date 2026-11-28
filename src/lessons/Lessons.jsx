@@ -18,6 +18,10 @@ function Lessons() {
     // Selected lesson difficulty - Nadine
     const [selectedDifficulty, setSelectedDifficulty] = useState(null)
 
+    // Learning progress for unlocking difficulty levels - Nadine
+    const [learningProgress, setLearningProgress] = useState(null)
+    const [progressLoading, setProgressLoading] = useState(true)
+
     // Comment from Nadine: Fetch cybersecurity lessons from our backend API. If failed, it saves an error message
     useEffect(() => {
         fetch("http://localhost:5000/api/lessons")
@@ -58,6 +62,34 @@ function Lessons() {
             .finally(() => setExperienceLoading(false))
     }, [])
 
+    //Load the user's lesson, challenge and scenario progress
+    useEffect(() => {
+        const loadProgress = async () => {
+            try {
+                const response = await fetch(
+                    "http://localhost:5000/api/learning-progress",
+                    { credentials: "include" }
+                );
+
+                if (!response.ok) {
+                    throw new Error ("Could not receive learning progress.");
+                }
+
+                const data = await response.json();
+                setLearningProgress(data);
+
+            } catch (error) {
+                console.error("Learning progress error:", error);
+                setError("Could not load your learning progress. Please try again.");
+
+            } finally {
+                setProgressLoading(false);
+            }
+        };
+        
+        loadProgress();
+    }, []);
+
     // Filter lessons according to the user's experience level - Nadine
     const allowedDifficulties = {
         Beginner: ["Beginner"],
@@ -66,6 +98,40 @@ function Lessons() {
     }
 
     const availableDifficulties = allowedDifficulties[userExperience] || ["Beginner"]
+
+    // Check if the user has completed all requirements for a difficulty level
+    const isDifficultyComplete = (difficulty) => {
+    if (!learningProgress) return false;
+
+    const lessonsComplete =
+        learningProgress.lessonProgress?.[difficulty]?.difficultyComplete;
+
+    const challengesComplete =
+        learningProgress.challengeProgress?.[difficulty]?.difficultyComplete;
+
+    const scenarioComplete =
+        learningProgress.completedScenarios?.includes(difficulty);
+
+    return lessonsComplete && challengesComplete && scenarioComplete;
+    }; 
+
+    // Check if the previous difficulty has been completed
+const canUnlockDifficulty = (difficulty) => {
+    if (difficulty === "Beginner") return true;
+
+    if (difficulty === "Intermediate") {
+        return isDifficultyComplete("Beginner");
+    }
+
+    if (difficulty === "Advanced") {
+        return (
+            isDifficultyComplete("Beginner") &&
+            isDifficultyComplete("Intermediate")
+        );
+    }
+
+    return false;
+    };
 
     // Only show lessons belonging to the selected difficulty - Nadine
     const filteredLessons = lessons.filter(
@@ -104,7 +170,7 @@ function Lessons() {
 
                             {error && <p className="text-red-500">{error}</p>}
 
-                            {experienceLoading ? (
+                            {experienceLoading || progressLoading ? (
                                 <p className="text-gray-500">Loading your lessons...</p>
                             ) : (
                                 <>
@@ -122,7 +188,10 @@ function Lessons() {
 
                                             <div className="flex flex-col gap-4">
                                                 {["Beginner", "Intermediate", "Advanced"].map((difficulty) => {
-                                                    const hasAccess = availableDifficulties.includes(difficulty)
+                                                    const meetsExperienceRequirement = availableDifficulties.includes(difficulty);
+                                                    const hasUnlockedDifficulty = canUnlockDifficulty(difficulty);
+                                                    
+                                                    const hasAccess = meetsExperienceRequirement && hasUnlockedDifficulty;
 
                                                     return (
                                                         <button
