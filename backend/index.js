@@ -299,7 +299,7 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
             Array.isArray(questions)&&
             questions.length === 5 &&
             questions.every(question =>
-                typeof uestion.question === "string" &&
+                typeof question.question === "string" &&
                 Array.isArray(question.options) &&
                 question.options.length === 4 &&
                 question.options.every(option => typeof option === "string") &&
