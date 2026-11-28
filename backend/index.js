@@ -313,6 +313,35 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
             throw new Error("Gemini returned an invalid quiz format.");
         }
 
+        // Save the end of lesson quiz questions for users
+        const saveQuiz = db.prepare(`
+            INSERT INTO user_lesson_quiz_progress (
+                userId,
+                lessonId,
+                questions,
+                selectedAnswers,
+                checkedAnswers,
+                score,
+                completed,
+                passed
+            )
+            VALUES (?, ?, ?, '{}', '{}', 0, 0, 0)
+            ON CONFLICT(userId, lessonId) DO UPDATE SET
+                questions = excluded.questions,
+                selectedAnswers = '{}',
+                checkedAnswers = '{}',
+                score = 0,
+                completed = 0,
+                passed = 0,
+                updatedAt = CURRENT_TIMESTAMP
+        `);
+
+        saveQuiz.run(
+            session.userId,
+            lesson.id,
+            JSON.stringify(questions)
+        );
+
         // Send the generated questions to the frontend
         res.json({
             lessonId: lesson.id,
@@ -334,6 +363,259 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
 }
 });
 
+// Get saved quiz progress for a lesson
+app.get("/api/lessons/:id/quiz/progress", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to view quiz progress."
+            });
+        }
+
+        const lessonId = Number(req.params.id);
+
+        const quiz = db.prepare(`
+            SELECT *
+            FROM user_lesson_quiz_progress
+            WHERE userId = ? AND lessonId = ?
+        `).get(session.userId, lessonId);
+
+        if (!quiz) {
+            return res.json({ quiz: null });
+        }
+
+        res.json({
+            quiz: {
+                questions: JSON.parse(quiz.questions),
+                selectedAnswers: JSON.parse(quiz.selectedAnswers),
+                checkedAnswers: JSON.parse(quiz.checkedAnswers),
+                score: quiz.score,
+                completed: !!quiz.completed,
+                passed: !!quiz.passed
+            }
+        });
+
+    } catch (error) {
+        console.error("Error loading saved quiz:", error);
+
+        res.status(500).json({
+            error: "Could not load saved quiz progress."
+        });
+    }
+});
+
+// Save the user's quiz answers
+app.put("/api/lessons/:id/quiz/progress", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to save quiz progress."
+            });
+        }
+
+        const lessonId = Number(req.params.id);
+        const { selectedAnswers, checkedAnswers } = req.body;
+
+        if (!Number.isInteger(lessonId) || lessonId <= 0) {
+            return res.status(400).json({
+                error: "Invalid lesson ID."
+            });
+        }
+
+        if (
+            !selectedAnswers ||
+            typeof selectedAnswers !== "object" ||
+            Array.isArray(selectedAnswers) ||
+            !checkedAnswers ||
+            typeof checkedAnswers !== "object" ||
+            Array.isArray(checkedAnswers)
+        ) {
+            return res.status(400).json({
+                error: "Invalid quiz progress."
+            });
+        }
+
+        const quiz = db.prepare(`
+            SELECT questions, completed
+            FROM user_lesson_quiz_progress
+            WHERE userId = ? AND lessonId = ?
+        `).get(session.userId, lessonId);
+
+        if (!quiz) {
+            return res.status(404).json({
+                error: "No quiz found for this lesson."
+            });
+        }
+
+        if (quiz.completed) {
+            return res.status(400).json({
+                error: "This quiz has already been completed."
+            });
+        }
+
+        const questions = JSON.parse(quiz.questions);
+
+        // Make sure the selected answers belong to this quiz
+        for (const [key, answer] of Object.entries(selectedAnswers)) {
+            const questionIndex = Number(key);
+
+            if (
+                !Number.isInteger(questionIndex) ||
+                questionIndex < 0 ||
+                questionIndex >= questions.length ||
+                !Number.isInteger(answer) ||
+                answer < 0 ||
+                answer >= questions[questionIndex].options.length
+            ) {
+                return res.status(400).json({
+                    error: "Invalid selected answer."
+                });
+            }
+        }
+
+        // Only allow answers to be marked as checked if they were selected
+        for (const [key, checked] of Object.entries(checkedAnswers)) {
+            const questionIndex = Number(key);
+
+            if (
+                !Number.isInteger(questionIndex) ||
+                questionIndex < 0 ||
+                questionIndex >= questions.length ||
+                checked !== true ||
+                selectedAnswers[key] === undefined
+            ) {
+                return res.status(400).json({
+                    error: "Invalid checked answer."
+                });
+            }
+        }
+
+        db.prepare(`
+            UPDATE user_lesson_quiz_progress
+            SET selectedAnswers = ?,
+                checkedAnswers = ?,
+                updatedAt = CURRENT_TIMESTAMP
+            WHERE userId = ? AND lessonId = ?
+        `).run(
+            JSON.stringify(selectedAnswers),
+            JSON.stringify(checkedAnswers),
+            session.userId,
+            lessonId
+        );
+
+        res.json({
+            message: "Quiz progress saved successfully."
+        });
+
+    } catch (error) {
+        console.error("Error saving quiz progress:", error);
+
+        res.status(500).json({
+            error: "Could not save quiz progress."
+        });
+    }
+});
+
+// Complete the quiz and work out the user's score
+app.post("/api/lessons/:id/quiz/complete", (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to complete the quiz."
+            });
+        }
+
+        const lessonId = Number(req.params.id);
+
+        if (!Number.isInteger(lessonId) || lessonId <= 0) {
+            return res.status(400).json({
+                error: "Invalid lesson ID."
+            });
+        }
+
+        const quiz = db.prepare(`
+            SELECT questions, selectedAnswers, checkedAnswers,
+                   score, completed, passed
+            FROM user_lesson_quiz_progress
+            WHERE userId = ? AND lessonId = ?
+        `).get(session.userId, lessonId);
+
+        if (!quiz) {
+            return res.status(404).json({
+                error: "No saved quiz found for this lesson."
+            });
+        }
+
+        // Return the existing result if the quiz is already complete
+        if (quiz.completed) {
+            return res.json({
+                score: quiz.score,
+                totalQuestions: JSON.parse(quiz.questions).length,
+                passed: Boolean(quiz.passed),
+                completed: true
+            });
+        }
+
+        const questions = JSON.parse(quiz.questions);
+        const selectedAnswers = JSON.parse(quiz.selectedAnswers);
+        const checkedAnswers = JSON.parse(quiz.checkedAnswers);
+
+        // Check that every question has been answered and checked
+        const allAnswered = questions.every((question, index) => {
+            return (
+                selectedAnswers[index] !== undefined &&
+                checkedAnswers[index] === true
+            );
+        });
+
+        if (!allAnswered) {
+            return res.status(400).json({
+                error: "Please answer and check all questions first."
+            });
+        }
+
+        // Work out how many answers were correct
+        const score = questions.filter((question, index) => {
+            return selectedAnswers[index] === question.answerIndex;
+        }).length;
+
+        const passed = score >= 5; //all questions must be passed to unlock next sections
+
+        db.prepare(`
+            UPDATE user_lesson_quiz_progress
+            SET score = ?,
+                completed = 1,
+                passed = ?,
+                updatedAt = CURRENT_TIMESTAMP
+            WHERE userId = ? AND lessonId = ?
+        `).run(
+            score,
+            passed ? 1 : 0,
+            session.userId,
+            lessonId
+        );
+
+        res.json({
+            score,
+            totalQuestions: questions.length,
+            passed,
+            completed: true
+        });
+
+    } catch (error) {
+        console.error("Error completing quiz:", error);
+
+        res.status(500).json({
+            error: "Could not complete the quiz."
+        });
+    }
+});
 
 // --------------------------------------------------
 // Save lesson completion and award XP - Nadine
@@ -363,6 +645,19 @@ app.post("/api/lessons/:id/complete", (req, res) => {
         if (!lesson) {
             return res.status(404).json({
                 error: "Lesson not found."
+            });
+        }
+
+        // Check that the user has passed the end of lesson quiz
+        const quiz = db.prepare(`
+            SELECT completed, passed
+            FROM user_lesson_quiz_progress
+            WHERE userId = ? AND lessonId = ?
+        `).get(session.userId, lessonId);
+
+        if (!quiz || !quiz.completed || quiz.passed !== 1) {
+            return res.status(403).json({
+                error: "You must pass the lesson quiz before completing this lesson."
             });
         }
 

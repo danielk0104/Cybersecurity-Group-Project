@@ -19,6 +19,10 @@ function LessonPage() {
     const [quizError, setQuizError] = useState("")
     const [selectedAnswers, setSelectedAnswers] = useState({})
     const [checkedAnswers, setCheckedAnswers] = useState({})
+    const [quizScore, setQuizScore] = useState(null)
+const [quizCompleted, setQuizCompleted] = useState(false)
+const [quizPassed, setQuizPassed] = useState(false)
+const [lessonCompletion, setLessonCompletion] = useState(null)
 
     const { id } = useParams()
 
@@ -41,6 +45,49 @@ function LessonPage() {
 
     // [Daniel] Set the lessonPage to the selected lesson based on the id parameter in the URL
     const lessonPage = lessons.find((lesson) => lesson.title === id)
+    // Load saved quiz progress when the student opens a lesson
+useEffect(() => {
+    if (!lessonPage) return;
+
+    let cancelled = false;
+
+    const fetchQuizProgress = async () => {
+        try {
+            const response = await fetch(
+                `http://localhost:5000/api/lessons/${lessonPage.id}/quiz/progress`,
+                { credentials: "include" }
+            );
+
+            if (response.status === 401) return;
+
+            if (!response.ok) {
+                throw new Error("Failed to load quiz progress.");
+            }
+
+            const data = await response.json();
+
+            if (cancelled || !data.quiz) return;
+
+            const savedQuiz = data.quiz;
+
+            setQuiz(savedQuiz.questions);
+            setSelectedAnswers(savedQuiz.selectedAnswers);
+            setCheckedAnswers(savedQuiz.checkedAnswers);
+            setQuizCompleted(savedQuiz.completed);
+            setQuizPassed(savedQuiz.passed);
+            setQuizScore(savedQuiz.completed ? savedQuiz.score : null);
+
+        } catch (error) {
+            console.error("Error loading quiz progress:", error);
+        }
+    };
+
+    fetchQuizProgress();
+
+    return () => {
+        cancelled = true;
+    };
+}, [lessonPage?.id]);
 
     // [Daniel] Load the lesson content after the lesson has been found
     useEffect(() => {
@@ -81,6 +128,10 @@ function LessonPage() {
         setQuiz([])
         setSelectedAnswers({})
         setCheckedAnswers({})
+        setQuizScore(null)
+        setQuizCompleted(false)
+        setQuizPassed(false)
+        setLessonCompletion(null)
 
         try {
             const response = await fetch(
@@ -106,17 +157,120 @@ function LessonPage() {
         }
     }
 
-    // Check the student's selected answer
-    const checkAnswer = (questionIndex) => {
-        if (selectedAnswers[questionIndex] === undefined) {
-            return
+    // Save the student's quiz progress
+const saveQuizProgress = async (answers, checked) => {
+    const response = await fetch(
+        `http://localhost:5000/api/lessons/${lessonPage.id}/quiz/progress`,
+        {
+            method: "PUT",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                selectedAnswers: answers,
+                checkedAnswers: checked
+            })
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error || "Could not save quiz progress.");
+    }
+};
+
+
+// Save the answer when a student selects an option
+const selectAnswer = async (questionIndex, optionIndex) => {
+    const updatedAnswers = {
+        ...selectedAnswers,
+        [questionIndex]: optionIndex
+    };
+
+    setSelectedAnswers(updatedAnswers);
+
+    try {
+        await saveQuizProgress(updatedAnswers, checkedAnswers);
+    } catch (error) {
+        setQuizError(error.message);
+    }
+};
+
+
+// Check an answer and save the result
+const checkAnswer = async (questionIndex) => {
+    if (selectedAnswers[questionIndex] === undefined) {
+        return;
+    }
+
+    const updatedCheckedAnswers = {
+        ...checkedAnswers,
+        [questionIndex]: true
+    };
+
+    setCheckedAnswers(updatedCheckedAnswers);
+
+    try {
+        await saveQuizProgress(selectedAnswers, updatedCheckedAnswers);
+
+        const allQuestionsChecked = quiz.every((question, index) => {
+            return (
+                selectedAnswers[index] !== undefined &&
+                updatedCheckedAnswers[index] === true
+            );
+        });
+
+        if (!allQuestionsChecked) return;
+
+        const response = await fetch(
+            `http://localhost:5000/api/lessons/${lessonPage.id}/quiz/complete`,
+            {
+                method: "POST",
+                credentials: "include"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Could not complete quiz.");
         }
 
-        setCheckedAnswers((previous) => ({
-            ...previous,
-            [questionIndex]: true
-        }))
+        setQuizScore(data.score);
+        setQuizCompleted(data.completed);
+        setQuizPassed(data.passed);
+
+    } catch (error) {
+        setQuizError(error.message);
     }
+};
+
+
+// Mark the lesson as complete after passing the quiz
+const completeLesson = async () => {
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/lessons/${lessonPage.id}/complete`,
+            {
+                method: "POST",
+                credentials: "include"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Could not complete lesson.");
+        }
+
+        setLessonCompletion(data);
+
+    } catch (error) {
+        setQuizError(error.message);
+    }
+};
 
     return (
         <div className="bg-gray-100 min-h-screen">
@@ -220,18 +374,48 @@ function LessonPage() {
                                                                         key={optionIndex}
                                                                         type="button"
                                                                         disabled={isChecked}
-                                                                        onClick={() => {
-                                                                            setSelectedAnswers((previous) => ({
-                                                                                ...previous,
-                                                                                [questionIndex]: optionIndex
-                                                                            }))
-                                                                        }}
+                                                                        onClick={() => selectAnswer(questionIndex, optionIndex)}
                                                                         className={`w-full text-left border rounded-xl p-3 transition ${optionStyle}`}
                                                                     >
                                                                         {String.fromCharCode(65 + optionIndex)}. {option}
                                                                     </button>
                                                                 )
                                                             })}
+
+                                                            {quizCompleted && (
+                                                                <div className="mt-6 border-t border-gray-200 pt-5">
+                                                                    <h4 className="text-xl font-bold mb-2">
+                                                                        Quiz Results
+                                                                    </h4>
+
+                                                                    <p className="text-lg">
+                                                                        Your score: {quizScore}/{quiz.length}
+                                                                    </p>
+
+                                                                    <p className={`font-semibold ${quizPassed ? "text-green-600" : "text-red-500"}`}>
+                                                                        {quizPassed
+                                                                            ? "Congratulations! You passed the quiz."
+                                                                            : "You didn't pass this time. You need at least 3 correct answers. Try again!"}
+                                                                    </p>
+
+                                                                    {quizPassed && !lessonCompletion && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={completeLesson}
+                                                                            className="mt-4 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl px-5 py-3"
+                                                                        >
+                                                                            Complete Lesson
+                                                                        </button>
+                                                                    )}
+
+                                                                    {lessonCompletion && (
+                                                                        <p className="text-green-600 font-semibold mt-4">
+                                                                            Lesson completed! You earned {lessonCompletion.xpAwarded} XP.
+                                                                            Your total XP is {lessonCompletion.xp} XP.
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         </div>
 
                                                         {!checkedAnswers[questionIndex] ? (

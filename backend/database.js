@@ -240,6 +240,24 @@ db.exec(`
     )
 `);
 
+// This will save each user's Gemini lesson quiz progress so that the challenge pages open up - Nadine
+db.exec(`
+    CREATE TABLE IF NOT EXISTS user_lesson_quiz_progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        lessonId INTEGER NOT NULL,
+        questions TEXT NOT NULL,
+        selectedAnswers TEXT DEFAULT '{}',
+        checkedAnswers TEXT DEFAULT '{}',
+        score INTEGER DEFAULT 0,
+        completed INTEGER DEFAULT 0,
+        passed INTEGER DEFAULT 0,
+        updatedAt TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(userId, lessonId),
+        FOREIGN KEY (userId) REFERENCES users(id)
+    )
+`);
+
 console.log("CyberQuest database is ready!");
 
 module.exports = db;
