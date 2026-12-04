@@ -256,7 +256,7 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
         `;
 
         const response = await ai.models.generateContent({
-            model: "gemini-3.8-flash",
+            model: "gemini-3.5-flash-lite",
             contents: prompt,
             config: {
                 responseMimeType: "application/json",
@@ -749,6 +749,7 @@ app.post("/api/lessons/:id/quiz/complete", (req, res) => {
         });
     }
 });
+
 
 // --------------------------------------------------
 // Save lesson completion and award XP - Nadine
