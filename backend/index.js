@@ -11,6 +11,25 @@ const app = express();
 const PORT = 5000;
 const crypto = require("crypto");
 
+// Retry Gemini requests when the service is temporarily unavailable
+const generateWithRetry = async (ai, request, maxAttempts = 3) => {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            return await ai.models.generateContent(request);
+        } catch (error) {
+            const isTemporaryError = [429, 500, 502, 503, 504].includes(error.status);
+
+            if (!isTemporaryError || attempt === maxAttempts) {
+                throw error;
+            }
+
+            console.log(`Gemini temporarily unavailable. Retrying (${attempt}/${maxAttempts})...`);
+
+            await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+        }
+    }
+};
+
 
 app.use(cors({
     origin: "http://localhost:5173",
@@ -255,7 +274,7 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
             - Return only the requested JSON structure/format only.
         `;
 
-        const response = await ai.models.generateContent({
+        const response = await generateWithRetry(ai,{
             model: "gemini-3.5-flash-lite",
             contents: prompt,
             config: {
@@ -474,7 +493,7 @@ if (!process.env.GEMINI_API_KEY) {
             and explanation. Focus on the misunderstanding.
         `;
 
-        const response = await ai.models.generateContent({
+        const response = await generateWithRetry(ai, {
             model: "gemini-3.5-flash-lite",
             contents: prompt
         });
