@@ -90,15 +90,6 @@ function Lessons() {
         loadProgress();
     }, []);
 
-    // Filter lessons according to the user's experience level - Nadine
-    const allowedDifficulties = {
-        Beginner: ["Beginner"],
-        Intermediate: ["Beginner", "Intermediate"],
-        Advanced: ["Beginner", "Intermediate", "Advanced"]
-    }
-
-    const availableDifficulties = allowedDifficulties[userExperience] || ["Beginner"]
-
     // Check if the user has completed all requirements for a difficulty level
     const isDifficultyComplete = (difficulty) => {
     if (!learningProgress) return false;
@@ -115,23 +106,39 @@ function Lessons() {
     return lessonsComplete && challengesComplete && scenarioComplete;
     }; 
 
+    // Update the user's experience level based on their learning progress
+    useEffect(() => {
+        if (!learningProgress) return;
+
+        const beginnerComplete = isDifficultyComplete("Beginner");
+        const intermediateComplete = isDifficultyComplete("Intermediate");
+
+        if (intermediateComplete) {
+            setUserExperience("Advanced");
+        } else if (beginnerComplete) {
+            setUserExperience("Intermediate");
+        } else {
+            setUserExperience("Beginner");
+        }
+    }, [learningProgress]);
+
     // Check if the previous difficulty has been completed
-const canUnlockDifficulty = (difficulty) => {
-    if (difficulty === "Beginner") return true;
+    const canUnlockDifficulty = (difficulty) => {
+        if (difficulty === "Beginner") return true;
 
-    if (difficulty === "Intermediate") {
-        return isDifficultyComplete("Beginner");
-    }
+        if (difficulty === "Intermediate") {
+            return isDifficultyComplete("Beginner");
+        }
 
-    if (difficulty === "Advanced") {
-        return (
-            isDifficultyComplete("Beginner") &&
-            isDifficultyComplete("Intermediate")
-        );
-    }
+        if (difficulty === "Advanced") {
+            return (
+                isDifficultyComplete("Beginner") &&
+                isDifficultyComplete("Intermediate")
+            );
+        }
 
-    return false;
-    };
+        return false;
+        };
 
     // Only show lessons belonging to the selected difficulty - Nadine
     const filteredLessons = lessons.filter(
@@ -188,10 +195,7 @@ const canUnlockDifficulty = (difficulty) => {
 
                                             <div className="flex flex-col gap-4">
                                                 {["Beginner", "Intermediate", "Advanced"].map((difficulty) => {
-                                                    const meetsExperienceRequirement = availableDifficulties.includes(difficulty);
-                                                    const hasUnlockedDifficulty = canUnlockDifficulty(difficulty);
-                                                    
-                                                    const hasAccess = meetsExperienceRequirement && hasUnlockedDifficulty;
+                                                    const hasAccess = canUnlockDifficulty(difficulty);
 
                                                     return (
                                                         <button

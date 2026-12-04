@@ -20,9 +20,11 @@ function LessonPage() {
     const [selectedAnswers, setSelectedAnswers] = useState({})
     const [checkedAnswers, setCheckedAnswers] = useState({})
     const [quizScore, setQuizScore] = useState(null)
-const [quizCompleted, setQuizCompleted] = useState(false)
-const [quizPassed, setQuizPassed] = useState(false)
-const [lessonCompletion, setLessonCompletion] = useState(null)
+    const [quizCompleted, setQuizCompleted] = useState(false)
+    const [quizPassed, setQuizPassed] = useState(false)
+    const [lessonCompletion, setLessonCompletion] = useState(null)
+    const [personalisedFeedback, setPersonalisedFeedback] = useState({})
+    const [feedbackLoading, setFeedbackLoading] = useState({})
 
     const { id } = useParams()
 
@@ -128,6 +130,8 @@ useEffect(() => {
         setQuiz([])
         setSelectedAnswers({})
         setCheckedAnswers({})
+        setPersonalisedFeedback({})
+        setFeedbackLoading({})
         setQuizScore(null)
         setQuizCompleted(false)
         setQuizPassed(false)
@@ -214,6 +218,53 @@ const checkAnswer = async (questionIndex) => {
 
     try {
         await saveQuizProgress(selectedAnswers, updatedCheckedAnswers);
+
+        // Generate personalised feedback if the student gets the answer wrong
+        const correctAnswer = quiz[questionIndex].answerIndex;
+        const selectedAnswer = selectedAnswers[questionIndex];
+
+        if (selectedAnswer !== correctAnswer) {
+            setFeedbackLoading(previous => ({
+                ...previous,
+                [questionIndex]: true
+            }));
+
+            try {
+                const response = await fetch(
+                    `http://localhost:5000/api/lessons/${lessonPage.id}/quiz/feedback`,
+                    {
+                        method: "POST",
+                        credentials: "include",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            questionIndex,
+                            selectedAnswerIndex: selectedAnswer
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Could not generate feedback.");
+                }
+
+                setPersonalisedFeedback(previous => ({
+                    ...previous,
+                    [questionIndex]: data.feedback
+                }));
+
+            } catch (error) {
+                console.error("Feedback generation error:", error);
+            } finally {
+                setFeedbackLoading(previous => ({
+                    ...previous,
+                    [questionIndex]: false
+                }));
+            }
+        }
 
         const allQuestionsChecked = quiz.every((question, index) => {
             return (
@@ -442,6 +493,23 @@ const completeLesson = async () => {
                                                                 <p className="text-gray-600 mt-2">
                                                                     {question.explanation}
                                                                 </p>
+                                                                {feedbackLoading[questionIndex] && (
+                                                                    <p className="text-indigo-600 mt-3">
+                                                                        Preparing your personalised feedback...
+                                                                    </p>
+                                                                )}
+                                                                
+                                                                {!feedbackLoading[questionIndex] && personalisedFeedback[questionIndex] && (
+                                                                    <div className="mt-3 rounded-xl bg-indigo-50 border border-indigo-200 p-4">
+                                                                        <p className="font-semibold text-indigo-700 mb-1">
+                                                                            Personalised learning feedback
+                                                                        </p>
+                                                                        
+                                                                        <p className="text-gray-700">
+                                                                            {personalisedFeedback[questionIndex]}
+                                                                        </p>
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         )}
                                                     </div>

@@ -363,6 +363,139 @@ app.post("/api/lessons/:id/quiz", async (req, res) => {
 }
 });
 
+// Generate a personalised feedback when a student gets an answer wrong
+app.post("/api/lessons/:id/quiz/feedback", async (req, res) => {
+    try {
+        const session = getSession(req);
+
+        if (!session) {
+            return res.status(401).json({
+                error: "Please log in to receive feedback."
+            });
+        }
+if (!process.env.GEMINI_API_KEY) {
+            return res.status(500).json({
+                error: "Gemini API key is not configured."
+            });
+        }
+
+        const lessonId = Number(req.params.id);
+        const { questionIndex, selectedAnswerIndex } = req.body;
+
+        if (!Number.isInteger(lessonId) || lessonId <= 0) {
+            return res.status(400).json({
+                error: "Invalid lesson ID."
+            });
+        }
+
+        const lesson = lessons.find(lesson => lesson.id === lessonId);
+
+        if (
+            !lesson ||
+            !Number.isInteger(questionIndex) ||
+            !Number.isInteger(selectedAnswerIndex)
+        ) {
+            return res.status(400).json({
+                error: "Invalid lesson or answer details."
+            });
+        }
+
+        // Find the quiz saved for this user
+        const quiz = db.prepare(`
+            SELECT questions
+            FROM user_lesson_quiz_progress
+            WHERE userId = ? AND lessonId = ?
+        `).get(session.userId, lessonId);
+
+        if (!quiz) {
+            return res.status(404).json({
+                error: "No saved quiz found."
+            });
+        }
+
+        const questions = JSON.parse(quiz.questions);
+        const question = questions[questionIndex];
+
+        if (
+            !question ||
+            selectedAnswerIndex < 0 ||
+            selectedAnswerIndex >= question.options.length
+        ) {
+            return res.status(400).json({
+                error: "Invalid question or answer."
+            });
+        }
+
+        // Only generate feedback for incorrect answers
+        if (selectedAnswerIndex === question.answerIndex) {
+            return res.status(400).json({
+                error: "Personalised feedback is only needed for incorrect answers."
+            });
+        }
+
+        // Get the student's experience level
+        const user = db.prepare(`
+            SELECT experience
+            FROM users
+            WHERE id = ?
+        `).get(session.userId);
+
+        const experience = user?.experience || "Beginner";
+
+        const { GoogleGenAI } = await import("@google/genai");
+
+        const ai = new GoogleGenAI({
+            apiKey: process.env.GEMINI_API_KEY
+        });
+
+        const prompt = `
+            You are generating personalised learning feedback for CyberQuest.
+
+            Lesson: ${lesson.title}
+            Difficulty: ${lesson.difficulty}
+            Student experience: ${experience}
+
+            Question: ${question.question}
+            Student's answer: ${question.options[selectedAnswerIndex]}
+            Correct answer: ${question.options[question.answerIndex]}
+            Explanation: ${question.explanation}
+
+            Write 2-3 sentences of personalised feedback.
+
+            Explain why the student's answer is incorrect and help them
+            understand the correct concept.
+
+            Adapt the explanation to their experience level:
+            - Beginner: use simple language and explain basic concepts.
+            - Intermediate: include more technical detail.
+            - Advanced: explain the deeper cybersecurity concept.
+
+            Avoid generic encouragement or simply repeating the question
+            and explanation. Focus on the misunderstanding.
+        `;
+
+        const response = await ai.models.generateContent({
+            model: "gemini-3.5-flash-lite",
+            contents: prompt
+        });
+
+        const feedback = response.text?.trim();
+
+        if (!feedback) {
+            throw new Error("Gemini did not return feedback.");
+        }
+
+        return res.json({ feedback });
+
+    } catch (error) {
+        console.error("Personalised feedback error:", error);
+
+        return res.status(502).json({
+            error: "Could not generate personalised feedback."
+        });
+    }
+});
+
 // Get saved quiz progress for a lesson
 app.get("/api/lessons/:id/quiz/progress", (req, res) => {
     try {
