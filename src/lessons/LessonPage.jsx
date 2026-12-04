@@ -209,6 +209,10 @@ const checkAnswer = async (questionIndex) => {
         return;
     }
 
+    if (checkedAnswers[questionIndex]) {
+        return;
+    }
+
     const updatedCheckedAnswers = {
         ...checkedAnswers,
         [questionIndex]: true
@@ -258,6 +262,11 @@ const checkAnswer = async (questionIndex) => {
 
             } catch (error) {
                 console.error("Feedback generation error:", error);
+                
+                setPersonalisedFeedback(previous => ({
+                    ...previous,
+                    [questionIndex]: "Personalised feedback is temporarily unavailable. Please read the explanation above to understand the correct answer."
+                }));
             } finally {
                 setFeedbackLoading(previous => ({
                     ...previous,
