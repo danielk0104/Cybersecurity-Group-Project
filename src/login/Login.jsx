@@ -109,13 +109,14 @@ function Login() {
 
                                 {/* [Nadine] Display login errors */}
                                 {error && (
-                                    <p className="text-red-600 text-center font-semibold mt-3">
+                                    <p aria-live="polite" className="text-red-600 text-center font-semibold mt-3">
                                         {error}
                                     </p>
                                 )}
 
                                 <div className="flex flex-col mt-5 items-center">
                                     <button
+                                        aria-live="polite"
                                         className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold disabled:opacity-50"
                                         type="submit"
                                         disabled={loading}

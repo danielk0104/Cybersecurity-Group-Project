@@ -162,6 +162,7 @@ function CreateAccount() {
                                 Also altered the continue button below a little*/}
                                 <div className="flex flex-col mt-5 items-center">
                                     <button
+                                        aria-live="polite"
                                         className="bg-indigo-200 text-indigo-500 px-4 py-2 rounded-3xl min-w-100 mt-3 text-center text-2xl font-bold"
                                         type="submit"
                                         disabled={loading}

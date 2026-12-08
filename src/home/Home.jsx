@@ -20,6 +20,8 @@ function Home() {
     const [username, setUsername] = useState("")
     const [usernameError, setUsernameError] = useState("")
     const [savingUsername, setSavingUsername] = useState(false)
+    const [userExperience, setUserExperience] = useState("Beginner")
+    const [experienceLoading, setExperienceLoading] = useState(true)
 
     useEffect(() => {
         fetch("http://localhost:5000/api/me", {
@@ -40,6 +42,33 @@ function Home() {
             .finally(() => {
                 setLoading(false)
             })
+    }, [])
+
+    // Fetch the experience level of the logged-in user - Nadine
+    useEffect(() => {
+        fetch("http://localhost:5000/api/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("Could not retrieve user experience level.")
+                }
+                return response.json()
+            })
+            .then((data) => {
+                const experience = data.user?.experience
+
+                if (["Beginner", "Intermediate", "Advanced"].includes(experience)) {
+                    setUserExperience(experience)
+                } else {
+                    setUserExperience("Beginner")
+                }
+            })
+            .catch((error) => {
+                console.error("Experience level error:", error)
+                setError("Could not load your experience level. Please log in again.")
+            })
+            .finally(() => setExperienceLoading(false))
     }, [])
 
     const xp = Number(user?.xp) || 0
@@ -102,7 +131,7 @@ function Home() {
                                 </h3>
                                 <Message />
                             </div>
-                            <Link to="/profile">
+                            <Link aria-label="Profile" to="/profile">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-16">
                                     <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clipRule="evenodd" />
                                 </svg>
@@ -183,7 +212,7 @@ function Home() {
                         </section>
 
                         {/* Cybersecurity challenge feature - Nadine*/}
-                        {/* <section className="mb-8 rounded-2xl border border-indigo-200 bg-white p-5">
+                        <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5">
                             <h3 className="text-indigo-500 text-2xl font-bold">
                                 Ready for a Challenge?
                             </h3>
@@ -195,17 +224,26 @@ function Home() {
                                 to="/challenges"
                                 className="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
                             >
-                                Play Cybersecurity Challenges →
+                                Play Cybersecurity Challenges
                             </Link>
-                        </section> */}
+                        </section>
 
                         {/* [Daniel] Continue learning part... presumably displaying the last lesson the user was learning */}
                         <section className="flex flex-col mb-20">
                             <h3 className="text-indigo-500 text-3xl font-bold mb-5">Continue Learning...</h3>
-                            <div className="bg-white rounded-2xl p-5 flex flex-col border border-gray-200">
-                                <h4 className="text-indigo-500 text-2xl font-bold">Phishing Basics</h4>
-                                <p className="text-gray-500">Learn to spot suspicious emaails and messages.</p>
-                            </div>
+                            <Link to="/lessons">
+                                <div className="bg-white rounded-2xl p-5 flex flex-row items-center border border-gray-200">
+                                    <div className="flex flex-col w-lg">
+                                        <h3 className="text-indigo-500 text-2xl font-bold">View Lessons</h3>
+                                        <p className="text-gray-500">You are currently at <strong>{userExperience}</strong> level.</p>
+                                    </div>
+                                    <div>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-12">
+                                            <path fillRule="evenodd" d="M12.97 3.97a.75.75 0 0 1 1.06 0l7.5 7.5a.75.75 0 0 1 0 1.06l-7.5 7.5a.75.75 0 1 1-1.06-1.06l6.22-6.22H3a.75.75 0 0 1 0-1.5h16.19l-6.22-6.22a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </Link>
                         </section>
                     </main>
 

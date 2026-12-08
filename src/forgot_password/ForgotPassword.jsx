@@ -87,18 +87,19 @@ function ForgotPassword() {
                             />
 
                             {error && (
-                                <p className="text-red-600 text-center mt-4 font-semibold">
+                                <p aria-live="polite" className="text-red-600 text-center mt-4 font-semibold">
                                     {error}
                                 </p>
                             )}
 
                             {message && (
-                                <p className="text-green-700 text-center mt-4 font-semibold">
+                                <p aria-live="polite" className="text-green-700 text-center mt-4 font-semibold">
                                     {message}
                                 </p>
                             )}
 
                             <button
+                                aria-live="polite"
                                 type="submit"
                                 disabled={loading}
                                 className="bg-indigo-200 text-indigo-600 px-4 py-3 rounded-3xl mt-6 text-xl font-bold disabled:opacity-50"

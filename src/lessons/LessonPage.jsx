@@ -351,7 +351,7 @@ const completeLesson = async () => {
                         <section className="flex flex-col p-5">
                             {/* [Daniel] Show the lesson based on the lesson page parameter */}
                             {loading ? (
-                                <p>Loading lesson...</p>
+                                <p aria-live="polite">Loading lesson...</p>
                             ) : error ? (
                                 <p className="text-red-500">{error}</p>
                             ) : lessonPage ? (
@@ -376,6 +376,7 @@ const completeLesson = async () => {
                                         </p>
 
                                         <button
+                                            aria-live="polite"
                                             type="button"
                                             onClick={generateQuiz}
                                             disabled={quizLoading}
@@ -389,7 +390,7 @@ const completeLesson = async () => {
                                         </button>
 
                                         {quizError && (
-                                            <p className="text-red-500 mt-4">
+                                            <p aria-live="polite" className="text-red-500 mt-4">
                                                 {quizError}
                                             </p>
                                         )}
